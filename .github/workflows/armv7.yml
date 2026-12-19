@@ -43,12 +43,12 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build armeabi-v7a prod release APK
-        run: ./gradlew :app:assembleProdRelease -Pkisetsu.bundleWear=false --no-daemon
+      - name: Build armeabi-v7a dev release APK
+        run: ./gradlew :app:assembleDevRelease -Pkisetsu.bundleWear=false --no-daemon
 
       - name: Sign APK with debug key if unsigned
         run: |
-          APK=$(ls app/build/outputs/apk/prod/release/*armeabi-v7a*.apk | head -1)
+          APK=$(ls app/build/outputs/apk/dev/release/*armeabi-v7a*.apk | head -1)
           echo "APK=$APK" >> "$GITHUB_ENV"
           BT="$ANDROID_HOME/build-tools/37.0.0"
           if ! "$BT/apksigner" verify "$APK" >/dev/null 2>&1; then
@@ -67,5 +67,5 @@ jobs:
       - name: Upload armeabi-v7a APK
         uses: actions/upload-artifact@v4
         with:
-          name: sora-armv7-apk
-          path: app/build/outputs/apk/prod/release/*armeabi-v7a*.apk
+          name: sora-armv7-dev-apk
+          path: app/build/outputs/apk/dev/release/*armeabi-v7a*.apk
