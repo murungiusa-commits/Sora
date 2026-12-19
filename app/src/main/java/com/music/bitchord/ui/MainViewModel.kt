@@ -3517,7 +3517,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             Downloads.recordIdOf(browseId) != null ->
                 nonEmpty(downloadedPlaylist(browseId)) { text(R.string.downloaded_playlist_empty) }
             browseId == "local:downloads" ->
-                nonEmpty(Downloads.getDownloadedSongs(context)) { "No downloaded tracks" }
+                // Both this app's own downloads and any audio already sitting in
+                // Music/BitChord — including files the side-by-side build wrote
+                // there. Reading only the app's own record hid everything the
+                // other install had downloaded, so the folder looked empty.
+                nonEmpty(LocalMediaRepository.getDownloadedSongs(context)) { "No downloaded tracks" }
             browseId == CACHE_FOLDER_BROWSE_ID -> cachedSongsState()
             browseId == PersonalSongsStore.FOLDER_ID ->
                 nonEmpty(PersonalSongsStore.songs.value) { text(R.string.no_tracks_here) }

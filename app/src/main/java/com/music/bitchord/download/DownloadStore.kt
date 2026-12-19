@@ -316,4 +316,34 @@ object DownloadStore {
 
     private fun privateFile(context: Context, name: String) =
         File(File(context.filesDir, "downloads"), name)
+
+    // ---- Migration ----------------------------------------------------------
+
+    /**
+     * Finished files sitting in app-private storage, for
+     * [com.music.bitchord.download.Downloads.migratePrivateDownloads].
+     *
+     * Skips dot-files and `.part` files: those are downloads still being
+     * written, and moving one out from under its worker would corrupt it.
+     */
+    fun privateFiles(context: Context): List<File> {
+        val folder = File(context.filesDir, "downloads")
+        if (!folder.isDirectory) return emptyList()
+        return folder.listFiles()
+            ?.filter { it.isFile && !it.name.startsWith(".") && !it.name.endsWith(".part") }
+            .orEmpty()
+    }
+
+    /** The MIME type to file [name] under, or null for anything not audio. */
+    fun mimeTypeOf(name: String): String? =
+        when (name.substringAfterLast('.', "").lowercase(Locale.ROOT)) {
+            "mp3" -> "audio/mpeg"
+            "m4a", "mp4" -> "audio/mp4"
+            "flac" -> "audio/flac"
+            "wav" -> "audio/x-wav"
+            "aac" -> "audio/aac"
+            "ogg", "opus" -> "audio/ogg"
+            "webm" -> "audio/webm"
+            else -> null
+        }
 }

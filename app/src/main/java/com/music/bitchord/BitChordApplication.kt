@@ -184,6 +184,12 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // What's already saved to Downloads, so the song menu can say so
         // without a media-store query per row.
         Downloads.init(this)
+        // Files written while downloads still went to app-private storage move
+        // into Music/BitChord once, in the background: they are invisible to a
+        // file manager and to the side-by-side install where they are now.
+        CoroutineScope(Dispatchers.IO).launch {
+            Downloads.migratePrivateDownloads(this@BitChordApplication)
+        }
         // After both of the things a check reads: the setting and the record.
         PlaylistSync.init(this)
         // Before anything could run a scheduled backup: its worker reads the

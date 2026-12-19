@@ -401,6 +401,67 @@ object Downloads {
         return null
     }
 
+    /**
+     * Move downloads that were written to app-private storage into the shared
+     * Music/BitChord folder, so a file manager, another player, or the
+     * side-by-side install can see them.
+     *
+     * Runs once per launch, and only when [AppSettings.exportDownloads] is on.
+     * A file is copied through [DownloadStore.begin] so it lands exactly where
+     * a new download would — MediaStore row on API 29+, a real file below that
+     * — and the record is repointed at the new uri. The private copy is deleted
+     * only after the new one is committed, so an interrupted move never loses
+     * the track; the next launch picks it up again.
+     *
+     * Files with no record are moved too: a private file the record has
+     * forgotten is still a download the listener made.
+     */
+    suspend fun migratePrivateDownloads(context: Context) = withContext(Dispatchers.IO) {
+        if (!AppSettings.exportDownloads.value) return@withContext
+        val files = DownloadStore.privateFiles(context)
+        if (files.isEmpty()) return@withContext
+
+        // Every uri a record points at, so a file is matched back to its ids.
+        val idsByUri = _saved.value.entries.groupBy({ it.value }, { it.key })
+        for (file in files) {
+            val mime = DownloadStore.mimeTypeOf(file.name) ?: continue
+            val oldUri = Uri.fromFile(file).toString()
+            val ids = idsByUri[oldUri].orEmpty()
+            // Already in the shared folder — a previous run copied it and died
+            // before the private copy was removed. Drop the private one.
+            if (DownloadStore.existing(context, file.name) != null) {
+                file.delete()
+                continue
+            }
+            runCatching {
+                val destination = DownloadStore.begin(context, file.name, mime)
+                try {
+                    file.inputStream().use { input ->
+                        destination.openStream().use(input::copyTo)
+                    }
+                    val newUri = destination.commit()
+                    if (ids.isNotEmpty()) {
+                        record(
+                            saved = { current -> current + ids.associateWith { newUri.toString() } },
+                            meta = { current ->
+                                current.mapValues { (id, meta) ->
+                                    if (id in ids) meta.copy(uri = newUri.toString()) else meta
+                                }
+                            },
+                        )
+                    }
+                    file.delete()
+                    Log.d(TAG, "moved ${file.name} into Music/BitChord")
+                } catch (e: Throwable) {
+                    destination.abort()
+                    throw e
+                }
+            }.onFailure {
+                Log.w(TAG, "could not move ${file.name} into Music/BitChord: ${it.message}")
+            }
+        }
+    }
+
     /** Delete the file saved for [videoId] and forget it. */
     suspend fun delete(context: Context, videoId: String): Boolean = withContext(Dispatchers.IO) {
         val uri = _saved.value[videoId]?.toUri() ?: return@withContext false
