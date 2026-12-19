@@ -131,9 +131,9 @@ fun GlassNavBar(
     val neutralColor = if (pureWhiteGlyphs || !isLight) Color.White else Color.Black
     val selectedColor = AccentRed
     val unselectedColor = if (isLight) Color(0xFF6C6C70) else Color(0xFF8E8E93)
-    // The docked mini player's glyphs follow the pure-white choice too; the
-    // navigation tabs themselves keep their theme colours.
-    val contentColor = neutralColor
+    // The docked mini player's glyphs must stay readable on the bar: black in
+    // light mode, white in dark mode. Navigation tabs keep their own colours.
+    val contentColor = if (isLight) Color.Black else Color.White
     val haptics = rememberHaptics()
 
     // The tab content lambdas below are captured once per contentKey and held
@@ -511,7 +511,7 @@ private fun GlassNowPlaying(
 }
 
 /** The collapsed row's margin at either side of the screen, and its items' spacing. */
-private val INLINE_GUTTER = 28.dp
+private val INLINE_GUTTER = 8.dp
 private val INLINE_SPACING = 14.dp
 
 /**
@@ -519,7 +519,7 @@ private val INLINE_SPACING = 14.dp
  * one, 48 — a 28dp glyph in 10dp of padding — so the one folds onto the
  * other's centre line.
  */
-private val INLINE_LIFT = 7.dp
+private val INLINE_LIFT = 4.dp
 
 /**
  * The accessory's type, measured off Apple's, collapsed and expanded alike:

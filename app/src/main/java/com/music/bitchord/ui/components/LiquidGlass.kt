@@ -67,7 +67,7 @@ private const val BLUR_RADIUS_DP = 4f
 private const val LENS_HEIGHT = 0.3f
 private const val LENS_AMOUNT = 0.35f
 private const val LENS_MAX_DP = 48f
-private const val SURFACE_OPACITY = 0.10f
+private const val SURFACE_OPACITY = 0.04f
 
 /**
  * Resolution fraction the glass surface records and processes its backdrop at.

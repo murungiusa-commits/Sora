@@ -84,16 +84,15 @@ data class BottomTab(
 internal val PILL_INSET = 4.dp
 
 /**
- * The tab bar's margin at either side of the screen: Apple's is 19pt, wider
- * than the page's own [BAR_GUTTER].
+ * The tab bar's margin at either side of the screen. Near edge-to-edge, with
+ * just enough inset to clear rounded screen corners.
  */
-internal val NAV_BAR_GUTTER = 32.dp
+internal val NAV_BAR_GUTTER = 8.dp
 
 /**
- * How far above [floatingBarInsets] the bar sits: on a gesture inset of 15dp
- * this puts its foot 21dp off the screen's edge, where Apple's is.
+ * How far above [floatingBarInsets] the bar sits. Small lift to clear corners.
  */
-internal val NAV_BAR_LIFT = 14.dp
+internal val NAV_BAR_LIFT = 4.dp
 
 /**
  * How far the floating bars stand off the bottom edge: the system navigation
