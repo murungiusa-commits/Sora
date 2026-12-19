@@ -900,7 +900,7 @@
 
     <string name="liquid_glass">זכוכית נוזלית</string>
 
-    <string name="liquid_glass_subtitle">אפקט זכוכית בסרגל הניווט. Android 12+ בלבד.</string>
+    <string name="liquid_glass_subtitle">אפקט זכוכית בסרגל הניווט. Android 10+ בלבד.</string>
 
     <string name="liquid_glass_unavailable">דורש Android 12 ומעלה</string>
 

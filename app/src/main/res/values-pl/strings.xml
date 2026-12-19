@@ -929,7 +929,7 @@
 
     <string name="liquid_glass">Płynne szkło</string>
 
-    <string name="liquid_glass_subtitle">Efekt szkła na pasku nawigacyjnym. Tylko Android 12+.</string>
+    <string name="liquid_glass_subtitle">Efekt szkła na pasku nawigacyjnym. Tylko Android 10+.</string>
 
     <string name="liquid_glass_unavailable">Wymaga systemu Android 12 lub nowszego</string>
 

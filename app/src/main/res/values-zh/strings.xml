@@ -870,9 +870,9 @@
 
     <string name="liquid_glass">液态玻璃 （Liquid Glass）</string>
 
-    <string name="liquid_glass_subtitle">浮动导航栏上的折射玻璃效果。仅限 Android 12+；会占用更多 GPU。</string>
+    <string name="liquid_glass_subtitle">浮动导航栏上的折射玻璃效果。仅限 Android 10+；会占用更多 GPU。</string>
 
-    <string name="liquid_glass_unavailable">需要 Android 12 或更高版本</string>
+    <string name="liquid_glass_unavailable">需要 Android 10 或更高版本</string>
 
     <string name="listen_as">以该身份收听</string>
 

@@ -19,8 +19,13 @@ fun BackdropEffectScope.blur(
     @FloatRange(from = 0.0) radius: Float,
     edgeTreatment: TileMode = TileMode.Clamp
 ) {
-    if (!isRenderEffectSupported()) return
     if (radius <= 0f) return
+
+    // Vendored addition: remember the radius for the software blur fallback on
+    // Android 10–11, where RenderEffect does not exist.
+    softwareBlurRadius = radius
+
+    if (!isRenderEffectSupported()) return
 
     if (edgeTreatment != TileMode.Clamp || renderEffect != null) {
         if (radius > padding) {

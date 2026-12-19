@@ -27,6 +27,13 @@ sealed interface BackdropEffectScope : Density, RuntimeShaderCache {
     var padding: Float
 
     var renderEffect: RenderEffect?
+
+    /**
+     * Vendored addition: the blur radius in layer pixels, recorded even when
+     * RenderEffect is unavailable (Android 10–11) so [DrawBackdropModifier]
+     * can blur the captured backdrop in software instead.
+     */
+    var softwareBlurRadius: Float
 }
 
 internal abstract class BackdropEffectScopeImpl : BackdropEffectScope, RuntimeShaderCache {
@@ -37,6 +44,7 @@ internal abstract class BackdropEffectScopeImpl : BackdropEffectScope, RuntimeSh
     override var layoutDirection: LayoutDirection = LayoutDirection.Ltr
     override var padding: Float = 0f
     override var renderEffect: RenderEffect? = null
+    override var softwareBlurRadius: Float = 0f
 
     private val runtimeShaderCache = RuntimeShaderCacheImpl()
 
@@ -71,6 +79,7 @@ internal abstract class BackdropEffectScopeImpl : BackdropEffectScope, RuntimeSh
     fun apply(effects: BackdropEffectScope.() -> Unit) {
         padding = 0f
         renderEffect = null
+        softwareBlurRadius = 0f
         effects()
     }
 
@@ -81,6 +90,7 @@ internal abstract class BackdropEffectScopeImpl : BackdropEffectScope, RuntimeSh
         layoutDirection = LayoutDirection.Ltr
         padding = 0f
         renderEffect = null
+        softwareBlurRadius = 0f
         runtimeShaderCache.clear()
     }
 }

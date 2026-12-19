@@ -9,6 +9,8 @@
  */
 package com.music.bitchord.ui.components.backdrop
 
+import android.os.Build
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +35,7 @@ import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.ObserverModifierNode
+import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.platform.InspectorInfo
@@ -40,6 +43,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.music.bitchord.ui.components.backdrop.backdrops.LayerBackdrop
+import com.music.bitchord.ui.components.backdrop.effects.captureAndBlur
+import com.music.bitchord.ui.components.backdrop.effects.drawSoftwareBlurredBackdrop
 import com.music.bitchord.ui.components.backdrop.highlight.Highlight
 import com.music.bitchord.ui.components.backdrop.highlight.HighlightElement
 import com.music.bitchord.ui.components.backdrop.internal.ShapeProvider
@@ -48,6 +53,13 @@ import com.music.bitchord.ui.components.backdrop.shadow.InnerShadow
 import com.music.bitchord.ui.components.backdrop.shadow.InnerShadowElement
 import com.music.bitchord.ui.components.backdrop.shadow.Shadow
 import com.music.bitchord.ui.components.backdrop.shadow.ShadowElement
+
+/**
+ * Minimum gap between software-blur captures on Android 10–11. The capture is
+ * async and allocates a bitmap, so it runs a few times a second rather than on
+ * every frame; the blur is a soft background, so that lag is not visible.
+ */
+private const val SOFTWARE_BLUR_INTERVAL_MS = 80L
 
 private val DefaultHighlight = { Highlight.Default }
 private val DefaultShadow = { Shadow.Default }
@@ -276,6 +288,14 @@ private class DrawBackdropNode(
 
     private var graphicsLayer: GraphicsLayer? = null
 
+    // Software blur state for API 29–30
+    private var softwareBlurBitmap: android.graphics.Bitmap? by mutableStateOf(null)
+    private var softwareBlurRadius: Float = 0f
+    private var softwareBlurGeneration = 0L
+    private var softwareBlurPending = false
+    private var softwareBlurInFlight = false
+    private var softwareBlurCapturedAt = 0L
+
     private val layoutLayerBlock: GraphicsLayerScope.() -> Unit = {
         clip = true
         shape = shapeProvider.shape
@@ -335,6 +355,14 @@ private class DrawBackdropNode(
             layer.topLeft =
                 if (padding != 0f) IntOffset(-padding.toInt(), -padding.toInt())
                 else IntOffset.Zero
+
+            // Android 10–11: the layer was just re-recorded, so the software
+            // blur needs a fresh capture of it. draw() starts one if none is
+            // already in flight (see the throttle there).
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && softwareBlurRadius > 0f) {
+                softwareBlurPending = true
+            }
+
             drawRecordedBackdrop()
         }
     }
@@ -347,7 +375,14 @@ private class DrawBackdropNode(
         val layer = graphicsLayer
         if (layer != null) {
             val scale = backdropScale
-            if (scale != 1f) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && softwareBlurBitmap != null) {
+                // Draw the pre-blurred bitmap instead of the layer.
+                drawSoftwareBlurredBackdrop(
+                    bitmap = softwareBlurBitmap!!,
+                    scale = scale,
+                    padding = padding
+                )
+            } else if (scale != 1f) {
                 // Vendored addition: stretch the low resolution layer back over the
                 // full surface; the blur in the effect chain masks the upscaling.
                 scale(1f / scale, pivot = Offset.Zero) {
@@ -379,6 +414,37 @@ private class DrawBackdropNode(
         onDrawSurface?.invoke(this)
         drawContent()
         onDrawFront?.invoke(this)
+
+        // Android 10–11: no RenderEffect, so blur the recorded layer in software.
+        // The capture is async (layer.toImageBitmap() suspends), so the blurred
+        // bitmap lands a frame or two later; until then the sharp layer is drawn.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S &&
+            softwareBlurPending && softwareBlurRadius > 0f && !softwareBlurInFlight &&
+            SystemClock.uptimeMillis() - softwareBlurCapturedAt >= SOFTWARE_BLUR_INTERVAL_MS
+        ) {
+            val layer = graphicsLayer
+            if (layer != null) {
+                softwareBlurPending = false
+                softwareBlurInFlight = true
+                softwareBlurCapturedAt = SystemClock.uptimeMillis()
+                val generation = softwareBlurGeneration
+                layer.captureAndBlur(
+                    scope = coroutineScope,
+                    radiusPx = softwareBlurRadius,
+                    onBlurReady = { bitmap ->
+                        softwareBlurInFlight = false
+                        if (generation == softwareBlurGeneration) {
+                            softwareBlurBitmap?.recycle()
+                            softwareBlurBitmap = bitmap
+                            invalidateDraw()
+                        } else {
+                            bitmap.recycle()
+                            softwareBlurPending = true
+                        }
+                    }
+                )
+            }
+        }
 
         exportedBackdrop?.graphicsLayer?.let { layer ->
             recordLayer(this@DrawBackdropNode, layer) {
@@ -416,11 +482,22 @@ private class DrawBackdropNode(
     }
 
     private fun updateEffects() {
-        if (!isRenderEffectSupported()) return
-
         effectScope.apply(effects)
-        graphicsLayer?.renderEffect = effectScope.renderEffect
         padding = effectScope.padding
+
+        if (isRenderEffectSupported()) {
+            graphicsLayer?.renderEffect = effectScope.renderEffect
+        } else {
+            // Android 10–11: no RenderEffect, so blur the captured backdrop in
+            // software instead. The radius was recorded by [blur] even though it
+            // could not build a RenderEffect.
+            val newRadius = effectScope.softwareBlurRadius
+            if (newRadius != softwareBlurRadius) {
+                softwareBlurRadius = newRadius
+                softwareBlurGeneration++
+                softwareBlurPending = true
+            }
+        }
     }
 
     override fun onAttach() {
@@ -436,6 +513,9 @@ private class DrawBackdropNode(
             graphicsContext.releaseGraphicsLayer(layer)
             graphicsLayer = null
         }
+
+        softwareBlurBitmap?.recycle()
+        softwareBlurBitmap = null
 
         effectScope.reset()
         layoutCoordinates = null
