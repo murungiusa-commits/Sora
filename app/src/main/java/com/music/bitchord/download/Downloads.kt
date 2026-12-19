@@ -433,30 +433,32 @@ object Downloads {
                 file.delete()
                 continue
             }
+            val destination = runCatching { DownloadStore.begin(context, file.name, mime) }
+                .onFailure { Log.w(TAG, "could not open ${file.name} in Music/BitChord: ${it.message}") }
+                .getOrNull() ?: continue
+            var committed = false
             runCatching {
-                val destination = DownloadStore.begin(context, file.name, mime)
-                try {
-                    file.inputStream().use { input ->
-                        destination.openStream().use(input::copyTo)
-                    }
-                    val newUri = destination.commit()
-                    if (ids.isNotEmpty()) {
-                        record(
-                            saved = { current -> current + ids.associateWith { newUri.toString() } },
-                            meta = { current ->
-                                current.mapValues { (id, meta) ->
-                                    if (id in ids) meta.copy(uri = newUri.toString()) else meta
-                                }
-                            },
-                        )
-                    }
-                    file.delete()
-                    Log.d(TAG, "moved ${file.name} into Music/BitChord")
-                } catch (e: Throwable) {
-                    destination.abort()
-                    throw e
+                file.inputStream().use { input ->
+                    destination.openStream().use(input::copyTo)
                 }
+                val newUri = destination.commit()
+                committed = true
+                if (ids.isNotEmpty()) {
+                    record(
+                        saved = { current -> current + ids.associateWith { newUri.toString() } },
+                        meta = { current ->
+                            current.mapValues { (id, meta) ->
+                                if (id in ids) meta.copy(uri = newUri.toString()) else meta
+                            }
+                        },
+                    )
+                }
+                file.delete()
+                Log.d(TAG, "moved ${file.name} into Music/BitChord")
             }.onFailure {
+                // Only while the new copy is still pending: aborting after the
+                // commit would delete the file that just landed.
+                if (!committed) destination.abort()
                 Log.w(TAG, "could not move ${file.name} into Music/BitChord: ${it.message}")
             }
         }
