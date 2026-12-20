@@ -65,6 +65,7 @@ This list is automatically generated from GitHub repository contributor data.
 - [@Sourabhnamdev9981](https://github.com/Sourabhnamdev9981)
 - [@mmw1984](https://github.com/mmw1984)
 - [@datingesp-hash](https://github.com/datingesp-hash)
+- [@murungiusa-commits](https://github.com/murungiusa-commits)
 - [@nishilchavda](https://github.com/nishilchavda)
 - [@nxfu](https://github.com/nxfu)
 - [@peledson11](https://github.com/peledson11)
