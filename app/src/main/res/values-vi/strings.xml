@@ -1485,4 +1485,16 @@
     <string name="setup_cover_full">Full-screen artwork</string>
     <string name="setup_cover_animated">Animated full screen</string>
     <string name="tab_discover">Discover</string>
+    <string name="video_default_quality">Music video quality</string>
+    <string name="video_default_quality_subtitle">Default quality for music videos, used unless the player picks another</string>
+    <string name="video_default_quality_footer">Auto picks 1080p on Wi-Fi and 480p on mobile data. Highest uses the best quality the video offers and steps down if the phone cannot decode it.</string>
+    <string name="video_quality_auto_detail">1080p on Wi-Fi, 480p on mobile data</string>
+    <string name="video_quality_highest_detail">Best available, with automatic step-down</string>
+    <string name="video_quality_fixed_detail">Cap at %1$dp</string>
+    <string name="lyrics_mini_placement">One-line lyrics</string>
+    <string name="lyrics_mini_placement_subtitle">Show the current lyric line while the full lyrics are closed</string>
+    <string name="lyrics_mini_placement_footer">Off keeps the player exactly as it is. Below photo puts one line under the song photo. Side shows one line at the side in landscape.</string>
+    <string name="lyrics_mini_off">Off</string>
+    <string name="lyrics_mini_below">Below song photo</string>
+    <string name="lyrics_mini_side">Side</string>
 </resources>
