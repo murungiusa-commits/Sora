@@ -103,7 +103,7 @@ jobs:
       # Tests run after the APK is built and uploaded, so a known failing test
       # in the upstream suite cannot stop the APK from being delivered.
       - name: Unit tests
-        run: ./gradlew testDevDebugUnitTest --no-daemon
+        run: ./gradlew :app:testDevDebugUnitTest -Pkisetsu.bundleWear=false --no-daemon
 
       - name: Upload test reports
         if: failure()

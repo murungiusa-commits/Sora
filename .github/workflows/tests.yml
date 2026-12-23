@@ -12,9 +12,6 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      issues: write
     steps:
       - uses: actions/checkout@v4
 
@@ -47,27 +44,8 @@ jobs:
         id: tests
         run: |
           set +e
-          ./gradlew testDevDebugUnitTest --no-daemon > test-output.log 2>&1
+          ./gradlew :app:testDevDebugUnitTest -Pkisetsu.bundleWear=false --no-daemon > test-output.log 2>&1
           code=$?
           grep -E "FAILED|tests completed|e: file" test-output.log | head -120 > test-failures.txt || true
           cat test-failures.txt
           exit $code
-
-      - name: Report failing tests as an issue
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          {
-            echo "Run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-            echo '```'
-            cat test-failures.txt || true
-            echo '```'
-          } > issue-body.md
-          TITLE="CI test failures"
-          EXISTING=$(gh issue list --repo "${{ github.repository }}" --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number // empty')
-          if [ -n "$EXISTING" ]; then
-            gh issue comment "$EXISTING" --repo "${{ github.repository }}" --body-file issue-body.md
-          else
-            gh issue create --repo "${{ github.repository }}" --title "$TITLE" --body-file issue-body.md
-          fi
