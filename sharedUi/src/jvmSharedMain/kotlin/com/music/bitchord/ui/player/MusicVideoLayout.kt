@@ -87,13 +87,15 @@ internal fun FullscreenVideoPlayer(
     scrubber: @Composable () -> Unit,
     transport: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    /** Keeps the transport and scrubber on screen instead of fading them out. */
+    autoHideControls: Boolean = true,
 ) {
     HideSystemBars(true)
     var controlsShown by remember { mutableStateOf(true) }
     // Bumped by every touch on the controls, so the idle timer starts over.
     var touches by remember { mutableIntStateOf(0) }
-    LaunchedEffect(controlsShown, isPlaying, touches) {
-        if (controlsShown && isPlaying) {
+    LaunchedEffect(controlsShown, isPlaying, touches, autoHideControls) {
+        if (autoHideControls && controlsShown && isPlaying) {
             delay(VIDEO_CONTROLS_IDLE_MS)
             controlsShown = false
         }

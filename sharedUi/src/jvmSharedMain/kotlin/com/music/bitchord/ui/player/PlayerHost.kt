@@ -195,6 +195,16 @@ private val DefaultVideoAspect = MutableStateFlow(16f / 9f)
 private val NoVideoQuality = MutableStateFlow(MusicVideoQualityUi())
 
 /** What the video quality box draws — the web player's VideoQuality, by the same rules. */
+/** Where the optional one-line lyric is drawn while the full lyrics panel is closed. */
+enum class MiniLyricsPlacement {
+    /** Off: the player looks exactly as it always has. */
+    OFF,
+    /** One line just below the song photo, in portrait. */
+    BELOW_PHOTO,
+    /** One line at the side of the player, in landscape. */
+    SIDE,
+}
+
 data class MusicVideoQualityUi(
     /** Every height the loaded video offers, largest first. */
     val heights: List<Int> = emptyList(),
@@ -273,6 +283,8 @@ interface PlayerSettingsSource {
     val hideSongStatus: StateFlow<Boolean>
     /** Hides the lyrics preview strip on the main and mini player screens. */
     val hideLyricsPreview: StateFlow<Boolean>
+    /** Where the optional single-line lyric sits while the full lyrics are closed. */
+    val miniLyricsPlacement: StateFlow<MiniLyricsPlacement>
     val showQueueHistory: StateFlow<Boolean>
     val hideVolumeBar: StateFlow<Boolean>
     /** Hide the device status bar while the player is up. Always false where there is none. */

@@ -673,6 +673,8 @@ class PlaybackService : MediaLibraryService() {
     private val equalizerProcessorB = EqualizerProcessor()
     private val transitionFilterA = TransitionFilterProcessor()
     private val transitionFilterB = TransitionFilterProcessor()
+    private val soundShapingProcessorA = SoundShapingProcessor()
+    private val soundShapingProcessorB = SoundShapingProcessor()
 
     /**
      * Loudness normalization, one per player like the other stages — see
@@ -1909,6 +1911,7 @@ class PlaybackService : MediaLibraryService() {
             equalizerProcessorA,
             transitionFilterA,
             loudnessA,
+            soundShapingProcessorA,
             ownsSession = true,
         )
         val sparePlayer = buildPlayer(
@@ -1916,6 +1919,7 @@ class PlaybackService : MediaLibraryService() {
             equalizerProcessorB,
             transitionFilterB,
             loudnessB,
+            soundShapingProcessorB,
             ownsSession = false,
         )
         player = exoPlayer
@@ -4167,9 +4171,10 @@ class PlaybackService : MediaLibraryService() {
         equalizer: EqualizerProcessor,
         filter: TransitionFilterProcessor,
         loudness: LoudnessProcessor,
+        soundShaping: SoundShapingProcessor,
         ownsSession: Boolean,
     ): ExoPlayer = ExoPlayer.Builder(this)
-        .setRenderersFactory(silenceSkippingRenderers(spatial, equalizer, filter, loudness))
+        .setRenderersFactory(silenceSkippingRenderers(spatial, equalizer, filter, loudness, soundShaping))
         .setMediaSourceFactory(requireNotNull(mediaSourceFactory))
         .setLoadControl(farBufferingLoadControl())
         .setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ ownsSession)
@@ -7557,6 +7562,7 @@ class PlaybackService : MediaLibraryService() {
         equalizer: EqualizerProcessor,
         transition: TransitionFilterProcessor,
         loudness: LoudnessProcessor,
+        soundShaping: SoundShapingProcessor,
     ) = object : FfmpegFallbackRenderersFactory(this) {
         init {
             // Do not force PCM_FLOAT onto an OEM speaker mixer merely because
@@ -7637,7 +7643,7 @@ class PlaybackService : MediaLibraryService() {
             // them for the same reason: it belongs to the listener and
             // the whole session, while the transition filter belongs to
             // one handoff and has to have the last word on it.
-            val dspChain = DspChain(spatial, equalizer, transition, loudness)
+            val dspChain = DspChain(spatial, equalizer, transition, loudness, soundShaping)
             val precision = PrecisionAudioSink(
                 delegate = defaultSink,
                 dspChain = dspChain,
@@ -7893,6 +7899,7 @@ class PlaybackService : MediaLibraryService() {
             equalizerProcessorA,
             transitionFilterA,
             loudnessA,
+            soundShapingProcessorA,
             ownsSession = true,
         )
         val newSpare = buildPlayer(
@@ -7900,6 +7907,7 @@ class PlaybackService : MediaLibraryService() {
             equalizerProcessorB,
             transitionFilterB,
             loudnessB,
+            soundShapingProcessorB,
             ownsSession = false,
         )
         player = newActive
@@ -7911,6 +7919,7 @@ class PlaybackService : MediaLibraryService() {
         newActive.repeatMode = repeatMode
         applyEqualizer()
         applySpatialAudioEnabled()
+        applySoundShaping()
         if (items.isNotEmpty()) {
             newActive.setMediaItems(items, index.coerceIn(items.indices), position)
             // By hand, because the listener is attached below this: the
@@ -8105,6 +8114,21 @@ class PlaybackService : MediaLibraryService() {
             AppSettings.spatialAudio.collect { applySpatialAudioEnabled() }
         }
         scope.launch {
+            AppSettings.soundShapingEnabled.collect { applySoundShaping() }
+        }
+        scope.launch {
+            AppSettings.soundGainDb.collect { applySoundShaping() }
+        }
+        scope.launch {
+            AppSettings.soundBassDb.collect { applySoundShaping() }
+        }
+        scope.launch {
+            AppSettings.soundTrebleDb.collect { applySoundShaping() }
+        }
+        scope.launch {
+            AppSettings.soundVocalDb.collect { applySoundShaping() }
+        }
+        scope.launch {
             AppSettings.loudnessNormalization.collect {
                 setupLoudness(player?.currentMediaItem?.mediaId)
             }
@@ -8180,6 +8204,22 @@ class PlaybackService : MediaLibraryService() {
         spatialAudioProcessorB.enabled = enabled
     }
 
+    /** Copies the Sound Shaping sliders into both players' processors. */
+    private fun applySoundShaping() {
+        val enabled = AppSettings.soundShapingEnabled.value
+        val gain = AppSettings.soundGainDb.value
+        val bass = AppSettings.soundBassDb.value
+        val treble = AppSettings.soundTrebleDb.value
+        val vocal = AppSettings.soundVocalDb.value
+        listOf(soundShapingProcessorA, soundShapingProcessorB).forEach { processor ->
+            processor.enabled = enabled
+            processor.gainDb = gain
+            processor.bassDb = bass
+            processor.trebleDb = treble
+            processor.vocalDb = vocal
+        }
+    }
+
     /**
      * The linear gain [LoudnessProcessor] applies to [mediaId]: YouTube's own
      * normalization figure — see
@@ -8205,7 +8245,9 @@ class PlaybackService : MediaLibraryService() {
             AudioOutputStatus.current.value.routeKind == AudioRouting.Kind.PHONE
         ) return null
         val id = mediaId?.takeIf { it.isNotBlank() } ?: return null
-        val loudnessDb = StreamResolver.loudnessDbFor(id) ?: return null
+        val loudnessDb = StreamResolver.loudnessDbFor(id)
+            ?: LocalLoudness.loudnessDbFor(id)
+            ?: return null
         return (-loudnessDb * 100.0).roundToInt().coerceIn(MIN_LOUDNESS_GAIN_MB, MAX_LOUDNESS_GAIN_MB)
     }
 
@@ -8219,8 +8261,44 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun setupLoudness(mediaId: String?) {
         val exoPlayer = player ?: return
+        LocalLoudness.init(applicationContext)
         activeLoudness().track(mediaId, nextMediaIdOf(exoPlayer))
         publishLoudnessFor(mediaId)
+        // A file on the device has no YouTube figure; measure it once and
+        // cache the result, then the same gain path levels it like a stream.
+        runCatching { exoPlayer.currentMediaItem?.toSong() }.getOrNull()?.let { song ->
+            scheduleLocalLoudness(mediaId ?: song.videoId, song.localUri)
+        }
+    }
+
+    /** In-flight local loudness measurements, so a re-entry never starts a second decode. */
+    private val localLoudnessJobs = java.util.concurrent.ConcurrentHashMap<String, Job>()
+
+    /**
+     * Starts measuring [uri]'s loudness off the main thread once, if [mediaId]
+     * has no figure yet. The audio thread reads the result lazily through
+     * [loudnessGainFor], so the gain glides in the moment it lands — no retry
+     * timer is needed.
+     */
+    private fun scheduleLocalLoudness(mediaId: String?, uri: String?) {
+        val id = mediaId?.takeIf { it.isNotBlank() } ?: return
+        val localUri = uri?.takeIf { it.isNotBlank() } ?: return
+        if (LocalLoudness.isKnown(applicationContext, id)) return
+        if (localLoudnessJobs.containsKey(id)) return
+        val job = scope.launch {
+            try {
+                val measured = withContext(Dispatchers.IO) {
+                    LoudnessAnalyzer.measureLoudnessDb(applicationContext, localUri)
+                }
+                if (measured != null) {
+                    LocalLoudness.put(applicationContext, id, measured)
+                    if (player?.currentMediaItem?.mediaId == id) publishLoudnessFor(id)
+                }
+            } finally {
+                localLoudnessJobs.remove(id)
+            }
+        }
+        localLoudnessJobs[id] = job
     }
 
     /** The track [exoPlayer] will move onto gaplessly, if any. */
@@ -8232,7 +8310,9 @@ class PlaybackService : MediaLibraryService() {
 
     private fun publishLoudnessFor(mediaId: String?) {
         val gainMb = loudnessGainMb(mediaId)
-        val lufs = mediaId?.takeIf { it.isNotBlank() }?.let(StreamResolver::loudnessDbFor)
+        val lufs = mediaId?.takeIf { it.isNotBlank() }?.let {
+            StreamResolver.loudnessDbFor(it) ?: LocalLoudness.loudnessDbFor(it)
+        }
         if (gainMb == null || lufs == null) {
             AudioOutputStatus.publishLoudness(gainDb = null, lufs = null)
         } else {

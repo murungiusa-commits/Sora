@@ -170,6 +170,8 @@ import com.music.bitchord.R
 import com.music.bitchord.data.sources.DeviceCodecs
 import com.music.bitchord.data.settings.AudioQuality
 import com.music.bitchord.data.settings.DownloadQuality
+import com.music.bitchord.data.settings.VideoDefaultQuality
+import com.music.bitchord.ui.player.MiniLyricsPlacement
 import com.music.bitchord.data.settings.ThemeMode
 import com.music.bitchord.data.settings.AppFont
 import com.music.bitchord.data.settings.PlayerTheme
@@ -277,6 +279,7 @@ fun SettingsScreen(
     val playerTheme by AppSettings.playerTheme.collectAsStateWithLifecycle()
     val syncedLyrics by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
     val hideLyricsPreview by AppSettings.hideLyricsPreview.collectAsStateWithLifecycle()
+    val miniLyricsPlacement by AppSettings.miniLyricsPlacement.collectAsStateWithLifecycle()
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
@@ -291,7 +294,13 @@ fun SettingsScreen(
     val usbAllowFixedVolume by AppSettings.usbAllowFixedVolume.collectAsStateWithLifecycle()
     val convertForLimitedDac by AppSettings.convertForLimitedDac.collectAsStateWithLifecycle()
     val loudnessNormalization by AppSettings.loudnessNormalization.collectAsStateWithLifecycle()
+    val soundShapingEnabled by AppSettings.soundShapingEnabled.collectAsStateWithLifecycle()
+    val soundGainDb by AppSettings.soundGainDb.collectAsStateWithLifecycle()
+    val soundBassDb by AppSettings.soundBassDb.collectAsStateWithLifecycle()
+    val soundTrebleDb by AppSettings.soundTrebleDb.collectAsStateWithLifecycle()
+    val soundVocalDb by AppSettings.soundVocalDb.collectAsStateWithLifecycle()
     val loudnessOffOnSpeaker by AppSettings.loudnessOffOnSpeaker.collectAsStateWithLifecycle()
+    val videoDefaultQuality by AppSettings.videoDefaultQuality.collectAsStateWithLifecycle()
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
     val playingFormat by NerdStats.current.collectAsStateWithLifecycle()
     val playingDolbyAtmos = playingFormat?.isDolbyAtmos == true
@@ -799,6 +808,61 @@ fun SettingsScreen(
                         onClick = { AppSettings.setLoudnessNormalization(!loudnessNormalization) },
                     )
                 }
+            }
+            row("Sound Shaping", "sound", "bass", "treble", "vocal", "gain", "loud", "quiet") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    Column(Modifier.fillMaxWidth()) {
+                        SettingsRow(
+                            icon = SfIcons.Tune,
+                            title = "Sound Shaping",
+                            subtitle = "Tune loudness, bass, treble, and vocals",
+                            trailing = {
+                                IosSwitch(checked = soundShapingEnabled, onCheckedChange = AppSettings::setSoundShapingEnabled)
+                            },
+                            onClick = { AppSettings.setSoundShapingEnabled(!soundShapingEnabled) },
+                        )
+                        if (soundShapingEnabled) {
+                            @Composable
+                            fun ShapingSlider(label: String, value: Int, onChange: (Int) -> Unit) {
+                                Text(
+                                    "$label: ${if (value > 0) "+" else ""}${value} dB",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                                )
+                                androidx.compose.material3.Slider(
+                                    value = value.toFloat(),
+                                    onValueChange = { onChange(it.toInt()) },
+                                    valueRange = -12f..12f,
+                                    steps = 23,
+                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                )
+                            }
+                            ShapingSlider("Loudness", soundGainDb, AppSettings::setSoundGainDb)
+                            ShapingSlider("Bass", soundBassDb, AppSettings::setSoundBassDb)
+                            ShapingSlider("Treble", soundTrebleDb, AppSettings::setSoundTrebleDb)
+                            ShapingSlider("Vocals", soundVocalDb, AppSettings::setSoundVocalDb)
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.End,
+                            ) {
+                                androidx.compose.material3.TextButton(onClick = { AppSettings.resetSoundShaping() }) {
+                                    Text("Reset")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            val videoQualityTitle = stringResource(R.string.video_default_quality)
+            row(videoQualityTitle, "video", "quality", "resolution", "1080p", "720p") {
+                SettingsRow(
+                    icon = SfIcons.Fullscreen,
+                    title = videoQualityTitle,
+                    subtitle = stringResource(R.string.video_default_quality_subtitle),
+                    value = videoDefaultQuality.label(),
+                    onClick = { onOpenChoice(SettingsChoiceKind.VIDEO_DEFAULT_QUALITY) },
+                )
             }
             val loudnessSpeakerTitle = stringResource(R.string.loudness_off_on_speaker)
             row(loudnessSpeakerTitle, "loudness", "speaker", "normalize") {
@@ -1470,6 +1534,20 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { setLyricsHidden(!lyricsHidden) },
+                )
+            }
+            val miniLyricsTitle = stringResource(R.string.lyrics_mini_placement)
+            row(miniLyricsTitle, "lyrics", "one line", "side", "below", "photo") {
+                SettingsRow(
+                    icon = SfIcons.Notes,
+                    title = miniLyricsTitle,
+                    subtitle = stringResource(R.string.lyrics_mini_placement_subtitle),
+                    value = when (miniLyricsPlacement) {
+                        MiniLyricsPlacement.OFF -> stringResource(R.string.lyrics_mini_off)
+                        MiniLyricsPlacement.BELOW_PHOTO -> stringResource(R.string.lyrics_mini_below)
+                        MiniLyricsPlacement.SIDE -> stringResource(R.string.lyrics_mini_side)
+                    },
+                    onClick = { onOpenChoice(SettingsChoiceKind.MINI_LYRICS_PLACEMENT) },
                 )
             }
             // Nothing to choose between while the feature is off, and the
@@ -3637,6 +3715,8 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     AUDIO_QUALITY_WIFI(R.string.on_wifi),
     AUDIO_QUALITY_CELLULAR(R.string.on_mobile_data),
     DOWNLOAD_QUALITY(R.string.download_quality),
+    VIDEO_DEFAULT_QUALITY(R.string.video_default_quality),
+    MINI_LYRICS_PLACEMENT(R.string.lyrics_mini_placement),
     AUTOMIX_PERFORMANCE(R.string.automix_performance),
     BIT_PERFECT(R.string.bit_perfect_output),
     FONT(R.string.font),
@@ -3738,6 +3818,45 @@ fun SettingsChoicePage(
                     footer = stringResource(R.string.automix_performance_warning),
                 ) { mode ->
                     AppSettings.setAutomixPerformanceMode(mode)
+                    onChosen()
+                }
+            }
+
+            SettingsChoiceKind.VIDEO_DEFAULT_QUALITY -> {
+                val selected by AppSettings.videoDefaultQuality.collectAsStateWithLifecycle()
+                ChoiceGroup(
+                    options = VideoDefaultQuality.entries,
+                    selected = selected,
+                    label = { it.label() },
+                    detail = { quality ->
+                        when (quality) {
+                            VideoDefaultQuality.AUTO -> stringResource(R.string.video_quality_auto_detail)
+                            VideoDefaultQuality.HIGHEST -> stringResource(R.string.video_quality_highest_detail)
+                            else -> stringResource(R.string.video_quality_fixed_detail, quality.capHeight)
+                        }
+                    },
+                    footer = stringResource(R.string.video_default_quality_footer),
+                ) { quality ->
+                    AppSettings.setVideoDefaultQuality(quality)
+                    onChosen()
+                }
+            }
+
+            SettingsChoiceKind.MINI_LYRICS_PLACEMENT -> {
+                val selected by AppSettings.miniLyricsPlacement.collectAsStateWithLifecycle()
+                ChoiceGroup(
+                    options = MiniLyricsPlacement.entries,
+                    selected = selected,
+                    label = {
+                        when (it) {
+                            MiniLyricsPlacement.OFF -> stringResource(R.string.lyrics_mini_off)
+                            MiniLyricsPlacement.BELOW_PHOTO -> stringResource(R.string.lyrics_mini_below)
+                            MiniLyricsPlacement.SIDE -> stringResource(R.string.lyrics_mini_side)
+                        }
+                    },
+                    footer = stringResource(R.string.lyrics_mini_placement_footer),
+                ) { placement ->
+                    AppSettings.setMiniLyricsPlacement(placement)
                     onChosen()
                 }
             }

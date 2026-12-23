@@ -148,6 +148,17 @@ object MusicVideoEngine {
         scope.launch {
             AppSettings.preferMusicOnly.drop(1).collect { refresh() }
         }
+        // A new default in Settings reloads the playing picture at once, unless
+        // the quality box holds an override for this video.
+        scope.launch {
+            AppSettings.videoDefaultQuality.drop(1).collect {
+                if (_quality.value.held != null) return@collect
+                val id = loadedId ?: return@collect
+                streams.remove(id)
+                stepDown.remove(id)
+                load(id)
+            }
+        }
     }
 
     private val _shownVideoId = MutableStateFlow<String?>(null)
@@ -360,12 +371,16 @@ object MusicVideoEngine {
         load(id)
     }
 
-    /** The height asked for: the held one, else what Auto opens at for this connection. */
+    /**
+     * The height asked for: the player's own hold, else the default from
+     * Settings, else what Auto opens at for this connection.
+     */
     private fun capFor(videoId: String): Int {
         val metered = AppSettings.meteredConnection.value == true
         val auto = if (metered) METERED_HEIGHT else AUTO_HEIGHT
-        val held = _quality.value.held ?: return auto
-        return if (videoId in stepDown) minOf(held, AUTO_HEIGHT) else held
+        val picked = _quality.value.held ?: AppSettings.videoDefaultQuality.value.capHeight
+        if (picked <= 0) return if (videoId in stepDown) minOf(auto, AUTO_HEIGHT) else auto
+        return if (videoId in stepDown) minOf(picked, AUTO_HEIGHT) else picked
     }
 
     /** A refusal from googlevideo itself, as opposed to a decoder or network failure. */

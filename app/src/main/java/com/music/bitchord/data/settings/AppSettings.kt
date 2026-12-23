@@ -421,6 +421,20 @@ object AppSettings {
      */
     val spatialAudio = MutableStateFlow(false)
 
+    /** Sound Shaping: extra bass, treble, vocal and loudness shaping on top of the equaliser. */
+    val soundShapingEnabled = MutableStateFlow(false)
+    val soundGainDb = MutableStateFlow(0)
+    val soundBassDb = MutableStateFlow(0)
+    val soundTrebleDb = MutableStateFlow(0)
+    val soundVocalDb = MutableStateFlow(0)
+
+    /**
+     * Default height ceiling for music video pictures. Separate from the
+     * player's own quality box: that one is a per-video hold, this is what a
+     * video opens at when no hold is set.
+     */
+    val videoDefaultQuality = MutableStateFlow(VideoDefaultQuality.AUTO)
+
     /**
      * The app's own equaliser, master switch.
      *
@@ -517,6 +531,9 @@ object AppSettings {
 
     /** Hides the lyrics preview strip on the main and mini player screens. */
     val hideLyricsPreview = MutableStateFlow(false)
+
+    /** Where the optional one-line lyric sits while the full lyrics are closed. Off by default. */
+    val miniLyricsPlacement = MutableStateFlow(com.music.bitchord.ui.player.MiniLyricsPlacement.OFF)
 
     /** Draws the BitChord mark at the top of a shared lyrics card. */
     val lyricsCardLogo = MutableStateFlow(true)
@@ -1163,6 +1180,14 @@ object AppSettings {
         directSourceStream.value = prefs.getBoolean(KEY_DIRECT_SOURCE_STREAM, false)
         youtubePremiumAudio.value = prefs.getBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, false)
         spatialAudio.value = prefs.getBoolean(KEY_SPATIAL_AUDIO, false)
+        soundShapingEnabled.value = prefs.getBoolean(KEY_SOUND_SHAPING_ENABLED, false)
+        soundGainDb.value = prefs.getInt(KEY_SOUND_GAIN_DB, 0).coerceIn(-12, 12)
+        soundBassDb.value = prefs.getInt(KEY_SOUND_BASS_DB, 0).coerceIn(-12, 12)
+        soundTrebleDb.value = prefs.getInt(KEY_SOUND_TREBLE_DB, 0).coerceIn(-12, 12)
+        soundVocalDb.value = prefs.getInt(KEY_SOUND_VOCAL_DB, 0).coerceIn(-12, 12)
+        videoDefaultQuality.value = VideoDefaultQuality.fromCap(
+            prefs.getInt(KEY_VIDEO_DEFAULT_QUALITY, VideoDefaultQuality.AUTO.capHeight),
+        )
         equalizerEnabled.value = prefs.getBoolean(KEY_EQ_ENABLED, false)
         equalizerMode.value = runCatching {
             EqualizerMode.valueOf(prefs.getString(KEY_EQ_MODE, null) ?: EqualizerMode.DYNAMIC.name)
@@ -1198,6 +1223,12 @@ object AppSettings {
         hideStatusBarInPlayer.value = prefs.getBoolean(KEY_HIDE_STATUS_BAR_IN_PLAYER, false)
         hideSongStatus.value = prefs.getBoolean(KEY_HIDE_SONG_STATUS, false)
         hideLyricsPreview.value = prefs.getBoolean(KEY_HIDE_LYRICS_PREVIEW, false)
+        miniLyricsPlacement.value = runCatching {
+            com.music.bitchord.ui.player.MiniLyricsPlacement.valueOf(
+                prefs.getString(KEY_MINI_LYRICS_PLACEMENT, null)
+                    ?: com.music.bitchord.ui.player.MiniLyricsPlacement.OFF.name,
+            )
+        }.getOrDefault(com.music.bitchord.ui.player.MiniLyricsPlacement.OFF)
         lyricsCardLogo.value = prefs.getBoolean(KEY_LYRICS_CARD_LOGO, true)
         showQueueHistory.value = prefs.getBoolean(KEY_SHOW_QUEUE_HISTORY, false)
         swipeToPlayNext.value = prefs.getBoolean(KEY_SWIPE_TO_PLAY_NEXT, false)
@@ -1773,6 +1804,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_HIDE_SONG_STATUS, value).apply()
     }
 
+    fun setMiniLyricsPlacement(value: com.music.bitchord.ui.player.MiniLyricsPlacement) {
+        miniLyricsPlacement.value = value
+        prefs.edit().putString(KEY_MINI_LYRICS_PLACEMENT, value.name).apply()
+    }
+
     fun setHideLyricsPreview(value: Boolean) {
         hideLyricsPreview.value = value
         prefs.edit().putBoolean(KEY_HIDE_LYRICS_PREVIEW, value).apply()
@@ -2218,6 +2254,47 @@ object AppSettings {
     fun setLoudnessNormalization(value: Boolean) {
         loudnessNormalization.value = value
         prefs.edit().putBoolean(KEY_LOUDNESS_NORMALIZATION, value).apply()
+    }
+
+    fun setSoundShapingEnabled(value: Boolean) {
+        soundShapingEnabled.value = value
+        prefs.edit().putBoolean(KEY_SOUND_SHAPING_ENABLED, value).apply()
+    }
+
+    fun setSoundGainDb(value: Int) {
+        val v = value.coerceIn(-12, 12)
+        soundGainDb.value = v
+        prefs.edit().putInt(KEY_SOUND_GAIN_DB, v).apply()
+    }
+
+    fun setSoundBassDb(value: Int) {
+        val v = value.coerceIn(-12, 12)
+        soundBassDb.value = v
+        prefs.edit().putInt(KEY_SOUND_BASS_DB, v).apply()
+    }
+
+    fun setSoundTrebleDb(value: Int) {
+        val v = value.coerceIn(-12, 12)
+        soundTrebleDb.value = v
+        prefs.edit().putInt(KEY_SOUND_TREBLE_DB, v).apply()
+    }
+
+    fun setSoundVocalDb(value: Int) {
+        val v = value.coerceIn(-12, 12)
+        soundVocalDb.value = v
+        prefs.edit().putInt(KEY_SOUND_VOCAL_DB, v).apply()
+    }
+
+    fun resetSoundShaping() {
+        setSoundGainDb(0)
+        setSoundBassDb(0)
+        setSoundTrebleDb(0)
+        setSoundVocalDb(0)
+    }
+
+    fun setVideoDefaultQuality(value: VideoDefaultQuality) {
+        videoDefaultQuality.value = value
+        prefs.edit().putInt(KEY_VIDEO_DEFAULT_QUALITY, value.capHeight).apply()
     }
 
     fun setExportDownloads(value: Boolean) {
@@ -2686,6 +2763,13 @@ object AppSettings {
     private const val KEY_DIRECT_SOURCE_STREAM = "direct_source_stream"
     private const val KEY_YOUTUBE_PREMIUM_AUDIO = "youtube_premium_audio"
     private const val KEY_SPATIAL_AUDIO = "spatial_audio"
+    private const val KEY_VIDEO_DEFAULT_QUALITY = "video_default_quality"
+    private const val KEY_MINI_LYRICS_PLACEMENT = "mini_lyrics_placement"
+    private const val KEY_SOUND_SHAPING_ENABLED = "sound_shaping_enabled"
+    private const val KEY_SOUND_GAIN_DB = "sound_gain_db"
+    private const val KEY_SOUND_BASS_DB = "sound_bass_db"
+    private const val KEY_SOUND_TREBLE_DB = "sound_treble_db"
+    private const val KEY_SOUND_VOCAL_DB = "sound_vocal_db"
     private const val KEY_EQ_ENABLED = "equalizer_enabled"
     private const val KEY_EQ_MODE = "equalizer_mode"
     private const val KEY_EQ_TONE_X = "equalizer_tone_x"

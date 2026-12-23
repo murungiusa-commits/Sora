@@ -115,8 +115,11 @@ android {
         abi {
             isEnable = true
             reset()
-            include("armeabi-v7a", "arm64-v8a", "x86_64")
-            isUniversalApk = true
+            // Only the 32-bit ARM build for now. One APK, no universal
+            // fallback: the CI and the in-app updater both expect the
+            // armeabi-v7a asset.
+            include("armeabi-v7a")
+            isUniversalApk = false
         }
     }
 

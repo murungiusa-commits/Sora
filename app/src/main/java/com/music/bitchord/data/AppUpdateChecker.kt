@@ -38,17 +38,36 @@ object AppUpdateChecker {
         val apkUrl: String?,
         /** The release's own Markdown body, shown as this update's "what's new". */
         val notes: String?,
-    )
+        /** Which GitHub repository this release came from, e.g. "murungiusa-commits/Sora". */
+        val repo: String = UPSTREAM_REPO,
+    ) {
+        /** Short name of the source, for the update dialog. */
+        val sourceLabel: String
+            get() = when (repo) {
+                OWN_REPO -> "Your Sora"
+                UPSTREAM_REPO -> "Upstream Sora"
+                else -> repo
+            }
+    }
 
     private const val CACHE_SUBDIR = "updates"
 
-    private const val LATEST_RELEASE_URL =
-        "https://api.github.com/repos/hanzeroe-lang/Sora/releases/latest"
+    /** The original project, and this user's fork, both checked on every launch. */
+    const val OWN_REPO = "murungiusa-commits/Sora"
+    const val UPSTREAM_REPO = "hanzeroe-lang/Sora"
+    private val REPOS = listOf(OWN_REPO, UPSTREAM_REPO)
+
+    private fun latestReleaseUrl(repo: String) =
+        "https://api.github.com/repos/$repo/releases/latest"
 
     private val json = Json { ignoreUnknownKeys = true }
 
     private val _available = MutableStateFlow<UpdateInfo?>(null)
     val available = _available.asStateFlow()
+
+    /** Every source with a newer release, newest first. Lets the UI show both repos. */
+    private val _allAvailable = MutableStateFlow<List<UpdateInfo>>(emptyList())
+    val allAvailable = _allAvailable.asStateFlow()
 
     /** Where this update's APK download currently stands, for the dialog's progress row. */
     sealed interface DownloadState {
@@ -66,23 +85,49 @@ object AppUpdateChecker {
     private var downloadCancelled = false
 
     suspend fun check() = withContext(Dispatchers.IO) {
-        runCatching {
-            val request = Request.Builder().url(LATEST_RELEASE_URL).build()
-            val body = Http.client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) null else response.body?.string()
-            } ?: return@runCatching
-            val release = json.parseToJsonElement(body) as? JsonObject ?: return@runCatching
-            val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
-            val url = release["html_url"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
-            val apkUrl = apkAssetUrl(release)
-            val notes = release["body"]?.jsonPrimitive?.contentOrNull
-            val latest = tag
-                .removePrefix("kisetsu-v")
-                .removePrefix("kisetsu-")
-                .removePrefix("v")
-            if (isNewer(latest, BuildConfig.VERSION_NAME)) {
-                _available.value = UpdateInfo(latest, url, apkUrl, notes)
-            }
+        // Both repositories are asked even when one fails: a fork that has no
+        // releases yet must not hide an update published upstream.
+        val found = REPOS.mapNotNull { repo -> runCatching { fetchLatest(repo) }.getOrNull() }
+        val ordered = found.sortedWith(
+            compareBy<UpdateInfo> { if (it.repo == OWN_REPO) 0 else 1 },
+        )
+        val newer = ordered
+            .filter { isNewer(it.version, BuildConfig.VERSION_NAME) }
+            .sortedWith { a, b -> compareVersions(b.version, a.version) }
+        _allAvailable.value = ordered
+        _available.value = newer.firstOrNull()
+    }
+
+    private fun fetchLatest(repo: String): UpdateInfo? {
+        val request = Request.Builder().url(latestReleaseUrl(repo)).build()
+        val body = Http.client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) null else response.body?.string()
+        } ?: return null
+        val release = json.parseToJsonElement(body) as? JsonObject ?: return null
+        val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: return null
+        val url = release["html_url"]?.jsonPrimitive?.contentOrNull ?: return null
+        val apkUrl = apkAssetUrl(release)
+        val notes = release["body"]?.jsonPrimitive?.contentOrNull
+        val latest = tag
+            .removePrefix("kisetsu-v")
+            .removePrefix("kisetsu-")
+            .removePrefix("v")
+        return UpdateInfo(latest, url, apkUrl, notes, repo)
+    }
+
+    /** Orders two dotted version strings, newest first when used as a comparator. */
+    private fun compareVersions(a: String, b: String): Int {
+        val pa = parseVersion(a)
+        val pb = parseVersion(b)
+        for (i in 0 until maxOf(pa.parts.size, pb.parts.size)) {
+            val x = pa.parts.getOrElse(i) { 0 }
+            val y = pb.parts.getOrElse(i) { 0 }
+            if (x != y) return x.compareTo(y)
+        }
+        return when {
+            pa.isPreRelease == pb.isPreRelease -> 0
+            pa.isPreRelease -> -1
+            else -> 1
         }
     }
 

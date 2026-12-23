@@ -4,6 +4,7 @@ import android.util.Log
 import com.music.bitchord.BuildConfig
 import com.music.bitchord.playback.EqualizerProcessor
 import com.music.bitchord.playback.LoudnessProcessor
+import com.music.bitchord.playback.SoundShapingProcessor
 import com.music.bitchord.playback.SpatialAudioProcessor
 import com.music.bitchord.playback.TransitionFilterProcessor
 
@@ -36,6 +37,7 @@ class DspChain(
     val equalizer: EqualizerProcessor = EqualizerProcessor(),
     val transition: TransitionFilterProcessor = TransitionFilterProcessor(),
     val loudness: LoudnessProcessor = LoudnessProcessor(),
+    val soundShaping: SoundShapingProcessor = SoundShapingProcessor(),
 ) : FloatAudioProcessor {
 
     private var currentSampleRate: Int = 0
@@ -47,6 +49,7 @@ class DspChain(
         equalizer.configure(sampleRate, channelCount)
         transition.configure(sampleRate, channelCount)
         loudness.configure(sampleRate, channelCount)
+        soundShaping.configure(sampleRate, channelCount)
     }
 
     /** A new track has begun gaplessly on this sink; see [LoudnessProcessor.onStreamBoundary]. */
@@ -77,12 +80,13 @@ class DspChain(
             }
         }
 
+        soundShaping.process(block)
         spatial.process(block)
         equalizer.process(block)
         transition.process(block)
         // The equaliser and spatial widener leave their overs in place for the stages
         // after them to see; the loudness stage's limiter is what catches whatever survives.
-        loudness.holdLimiter = equalizer.isShaping || spatial.enabled
+        loudness.holdLimiter = equalizer.isShaping || spatial.enabled || soundShaping.enabled
         loudness.process(block)
     }
 
@@ -92,6 +96,7 @@ class DspChain(
         equalizer.flush()
         transition.flush()
         loudness.flush()
+        soundShaping.reset()
     }
 
     override fun reset() {
@@ -100,6 +105,7 @@ class DspChain(
         equalizer.reset()
         transition.reset()
         loudness.reset()
+        soundShaping.reset()
     }
 
     companion object {

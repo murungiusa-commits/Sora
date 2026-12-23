@@ -61,7 +61,13 @@ object AudioDecoder {
      * by sharing the same samples on both sides, which is what the model was
      * trained to see for centre-panned material anyway.
      */
-    data class StereoPcm(val left: FloatArray, val right: FloatArray, val sampleRate: Double)
+    data class StereoPcm(
+        val left: FloatArray,
+        val right: FloatArray,
+        val sampleRate: Double,
+        /** True when the source was mono and [right] is a copy of [left] for the model. */
+        val monoSource: Boolean = false,
+    )
 
     /**
      * Reads the audio duration a fully-cached container advertises, without
@@ -136,11 +142,31 @@ object AudioDecoder {
     ): Pair<StereoPcm, Double>? {
         val left = ArrayList<FloatArray>()
         val right = ArrayList<FloatArray>()
+        var mono = true
         val decoded = decodeRaw(source, startSeconds, endSeconds, abort) { buffer, info, channels, _ ->
+            if (channels > 1) mono = false
             toStereo(buffer, info, channels, left, right)
         } ?: return null
-        return StereoPcm(flatten(left), flatten(right), decoded.first) to decoded.second
+        return StereoPcm(flatten(left), flatten(right), decoded.first, monoSource = mono) to decoded.second
     }
+
+    /**
+     * As [decodeRegionStereo], but streams each decoded chunk to [onChunk]
+     * instead of keeping it, and passes null for the right channel of a mono
+     * source. Used by the loudness analyzer, which reduces every sample to a
+     * running energy and must not hold a whole track of PCM in memory.
+     */
+    fun streamRegionStereo(
+        source: MediaDataSource,
+        startSeconds: Double,
+        endSeconds: Double,
+        abort: () -> Boolean = { false },
+        onChunk: (left: FloatArray, right: FloatArray?, sampleRate: Int) -> Unit,
+    ): Pair<Double, Double>? =
+        decodeRaw(source, startSeconds, endSeconds, abort) { buffer, info, channels, rate ->
+            val stereo = toStereoChunk(buffer, info, channels)
+            onChunk(stereo.first, stereo.second, rate)
+        }
 
     /**
      * As [decodeRegion], but handing each decoded mono chunk to [onChunk] instead
@@ -318,6 +344,29 @@ object AudioDecoder {
      * where the vocal usually is — into both sides at half level, which is
      * the opposite of helpful for telling a vocal apart from the bed.
      */
+    private fun toStereoChunk(
+        buffer: ByteBuffer,
+        info: MediaCodec.BufferInfo,
+        channels: Int,
+    ): Pair<FloatArray, FloatArray?> {
+        val safeChannels = max(1, channels)
+        val shorts = buffer.duplicate().apply {
+            order(ByteOrder.LITTLE_ENDIAN)
+            position(info.offset)
+            limit(info.offset + info.size)
+        }.asShortBuffer()
+        val frames = shorts.remaining() / safeChannels
+        val leftChunk = FloatArray(frames)
+        val rightChunk = if (safeChannels > 1) FloatArray(frames) else null
+        val frame = ShortArray(safeChannels)
+        for (index in 0 until frames) {
+            shorts.get(frame, 0, safeChannels)
+            leftChunk[index] = frame[0] / 32768f
+            if (rightChunk != null) rightChunk[index] = frame[1] / 32768f
+        }
+        return leftChunk to rightChunk
+    }
+
     private fun toStereo(
         buffer: ByteBuffer,
         info: MediaCodec.BufferInfo,

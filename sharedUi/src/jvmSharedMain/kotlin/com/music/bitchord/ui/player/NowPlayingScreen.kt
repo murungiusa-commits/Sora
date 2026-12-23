@@ -1034,6 +1034,7 @@ fun NowPlayingScreen(
 
     val syncedLyricsEnabled by PlayerSettings.syncedLyrics.collectAsStateWithLifecycle()
     val hideLyricsPreview by PlayerSettings.hideLyricsPreview.collectAsStateWithLifecycle()
+    val miniLyricsPlacement by PlayerSettings.miniLyricsPlacement.collectAsStateWithLifecycle()
     val lyricsOffsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
     // A lambda, not a value: read by the lyric strip and panel in scopes of
     // their own, so a tick recomposes them and not the player around them.
@@ -1113,13 +1114,16 @@ fun NowPlayingScreen(
     // screen is a layout its buttons switch in place. Turning the screen isn't
     // on offer anyway — Android ignores orientation requests on large screens.
     val fullscreenInPlace = videoFullscreenInPlace(windowWidth, windowHeight)
+    // In-place full screen now also works upright on phones: the picture fills
+    // the screen where it stands, without forcing a rotation. Turning the phone
+    // sideways still lands on the landscape full-screen player as before.
     var inPlaceFullscreen by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(fullscreenInPlace, videoMode) {
-        if (!fullscreenInPlace || !videoMode) inPlaceFullscreen = false
+    LaunchedEffect(fullscreenInPlace, videoMode, sideways) {
+        if (!videoMode || (sideways && !fullscreenInPlace)) inPlaceFullscreen = false
     }
-    val videoFullscreen = videoMode && if (fullscreenInPlace) inPlaceFullscreen else sideways
+    val videoFullscreen = videoMode && if (fullscreenInPlace) inPlaceFullscreen else (sideways || inPlaceFullscreen)
     val enterFullscreen = {
-        if (fullscreenInPlace) {
+        if (fullscreenInPlace || !sideways) {
             inPlaceFullscreen = true
         } else {
             fullscreenRequested = true
@@ -1127,7 +1131,7 @@ fun NowPlayingScreen(
         }
     }
     val exitFullscreen = {
-        if (fullscreenInPlace) {
+        if (inPlaceFullscreen || fullscreenInPlace) {
             inPlaceFullscreen = false
         } else {
             fullscreenRequested = false
@@ -1442,7 +1446,7 @@ fun NowPlayingScreen(
     // turns the screen back, so Home would be left sideways. First in this list
     // so anything opened over the video, such as its quality sheet, closes first.
     PlayerBackHandler(
-        enabled = if (fullscreenInPlace) videoFullscreen else sideways && (videoMode || fullscreenRequested),
+        enabled = videoFullscreen || (sideways && (videoMode || fullscreenRequested)),
         onBack = exitFullscreen,
     )
 
@@ -2368,6 +2372,7 @@ fun NowPlayingScreen(
                     onRenderedChanged = { videoRendered = it },
                     onExitFullscreen = exitFullscreen,
                     onOpenQuality = { showVideoQuality = true },
+                    autoHideControls = !inPlaceFullscreen,
                     scrubber = {
                         PlayerScrubber(
                             shown = shown,
@@ -2633,7 +2638,20 @@ fun NowPlayingScreen(
                                     overlayOpen = { overlayOpen.value },
                                 )
                             },
-                            lyricStrip = null,
+                            lyricStrip = if (miniLyricsPlacement == MiniLyricsPlacement.SIDE && !lyricsOpen) {
+                                {
+                                    CurrentLyricStrip(
+                                        lines = lyrics.orEmpty(),
+                                        trackKey = song.videoId,
+                                        playhead = lyricsPlayhead,
+                                        isPlaying = isPlaying && position.advancing,
+                                        durationMs = durationMs,
+                                        lyricsUnavailable = lyricsUnavailable,
+                                        loadingText = lyricsLoadingText,
+                                        onClick = openLyrics,
+                                    )
+                                }
+                            } else null,
                             scrubber = {
                                 Spacer(Modifier.height(6.dp))
                                 PlayerScrubber(
@@ -4229,6 +4247,27 @@ fun NowPlayingScreen(
                             }
                         }
 
+
+                        // Optional one-line lyric just below the song photo.
+                        if (miniLyricsPlacement == MiniLyricsPlacement.BELOW_PHOTO && !lyricsOpen && !queueOpen) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 24.dp, vertical = 2.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CurrentLyricStrip(
+                                    lines = lyrics.orEmpty(),
+                                    trackKey = song.videoId,
+                                    playhead = lyricsPlayhead,
+                                    isPlaying = isPlaying && position.advancing,
+                                    durationMs = durationMs,
+                                    lyricsUnavailable = lyricsUnavailable,
+                                    loadingText = lyricsLoadingText,
+                                    onClick = openLyrics,
+                                )
+                            }
+                        }
 
                         // ---- Title + menu ----
                         Row(

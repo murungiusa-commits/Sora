@@ -90,6 +90,9 @@ fun UpdateAvailableDialog(
     onInstall: () -> Unit,
     onOpenReleasePage: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Both repositories' latest releases, so the user sees where each one stands. */
+    updates: List<AppUpdateChecker.UpdateInfo> = emptyList(),
+    onOpenReleaseFor: (AppUpdateChecker.UpdateInfo) -> Unit = {},
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val state by AppUpdateChecker.download.collectAsStateWithLifecycle()
@@ -166,6 +169,30 @@ fun UpdateAvailableDialog(
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
                 )
+
+                // Both sources: the user's fork and the upstream project. A tap
+                // opens that release's page, so either one is one step away.
+                if (updates.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        updates.forEach { info ->
+                            Text(
+                                text = "${info.sourceLabel}: v${info.version}",
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { onOpenReleaseFor(info) }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.62f),
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                }
 
                 // The download's progress, drawn as a thin fill across a
                 // hairline track — same weight as [AlertRule], so it reads as
