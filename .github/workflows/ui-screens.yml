@@ -69,13 +69,17 @@ jobs:
             > screens/emulator.log 2>&1 &
           echo $! > /tmp/emu.pid
           sleep 5
-          adb wait-for-device
-          for i in $(seq 1 120); do
-            boot="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+          ps -ef | grep -i emulator | grep -v grep || true
+          tail -n 50 screens/emulator.log || true
+          timeout 240 adb wait-for-device || echo "wait-for-device timed out"
+          for i in $(seq 1 60); do
+            boot="$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
             echo "boot check $i: '$boot'"
             if [ "$boot" = "1" ]; then break; fi
+            if ! kill -0 "$(cat /tmp/emu.pid)" 2>/dev/null; then echo "emulator process exited"; break; fi
             sleep 5
           done
+          tail -n 200 screens/emulator.log || true
           adb shell getprop sys.boot_completed | tr -d '\r' | grep -q 1
           adb devices
 
