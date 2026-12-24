@@ -66,6 +66,9 @@ import androidx.compose.material.icons.rounded.Storage
 import com.music.bitchord.ui.icons.BitChordIcons
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.model.CARD_ART_PX
+import com.music.bitchord.data.model.HomeLayout
+import com.music.bitchord.data.model.HomeSectionPref
+import com.music.bitchord.data.model.arrange
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.ShelfItem
@@ -157,6 +160,8 @@ fun HomeScreen(
     artworkMotion: Boolean = true,
     /** The Replay year story's button beside the wordmark, or null for none. See [ReplayYearButton]. */
     replayYear: ReplayYearBadge? = null,
+    /** The listener's own order and visibility for Home's rows. */
+    homeLayout: HomeLayout = HomeLayout.Default,
 ) {
     // Top Picks' pictures and motion wait for the feed — see LocalArtworkImages.
     val feedReady = state !is UiState.Loading
@@ -202,7 +207,7 @@ fun HomeScreen(
                     )
                 }
             }
-            if (onTopPickClick != null) {
+            if (onTopPickClick != null && homeLayout.isVisible(HomeLayout.TOP_PICKS)) {
                 when {
                     !topPicks.isNullOrEmpty() -> item(key = "top-picks") {
                         TopPicksShelf(
@@ -229,15 +234,73 @@ fun HomeScreen(
                     if (recentlyPlayedLoading) {
                         recentlyPlayedSkeleton()
                     }
-                    itemsIndexedShelves(
-                        shelves = state.data,
-                        onMoodClick = onMoodClick,
-                        onMoodsShowAll = onMoodsShowAll,
-                        onItemClick = onItemClick,
-                        onItemLongPress = onItemLongPress,
-                        currentSong = currentSong,
-                        isPlaying = isPlaying,
-                    )
+                    val naturalRows = buildList {
+                        if (onTopPickClick != null) add(HomeSectionPref(HomeLayout.TOP_PICKS, "Top Picks"))
+                        state.data.forEachIndexed { index, shelf ->
+                            add(HomeSectionPref(HomeLayout.keyForShelf(shelf.title, RECENTS_TITLE), shelf.title))
+                            if (index == 0 && onMoodClick != null) {
+                                add(HomeSectionPref(HomeLayout.FIND_YOUR_MOOD, "Find Your Mood"))
+                            }
+                        }
+                        if (state.data.isEmpty() && onMoodClick != null) {
+                            add(HomeSectionPref(HomeLayout.FIND_YOUR_MOOD, "Find Your Mood"))
+                        }
+                    }
+                    val arrangedRows = homeLayout.arrange(naturalRows).filter { pref ->
+                        when (pref.key) {
+                            HomeLayout.TOP_PICKS -> !topPicks.isNullOrEmpty() || (topPicks == null && topPicksLoading)
+                            HomeLayout.FIND_YOUR_MOOD -> onMoodClick != null
+                            else -> true
+                        }
+                    }
+                    val shelfByKey = state.data
+                        .distinctBy { HomeLayout.keyForShelf(it.title, RECENTS_TITLE) }
+                        .associateBy { HomeLayout.keyForShelf(it.title, RECENTS_TITLE) }
+                    arrangedRows.forEachIndexed { rowIndex, pref ->
+                        when {
+                            pref.key == HomeLayout.TOP_PICKS && onTopPickClick != null -> {
+                                item(key = "top-picks") {
+                                    TopPicksShelf(
+                                        picks = topPicks.orEmpty(),
+                                        listenerName = listenerName,
+                                        onClick = onTopPickClick,
+                                        onLongPress = onTopPickLongPress,
+                                    )
+                                }
+                            }
+                            pref.key == HomeLayout.FIND_YOUR_MOOD && onMoodClick != null -> {
+                                item(key = "find-your-mood") { FindYourMoodShelf(onMoodClick, onMoodsShowAll) }
+                            }
+                            else -> {
+                                val shelf = shelfByKey[pref.key]
+                                if (shelf != null) {
+                                    val shelfIndex = state.data.indexOf(shelf)
+                                    item(key = pref.key + rowIndex) {
+                                        val openItem: (ShelfItem) -> Unit = { item -> onItemClick(item, shelf.title) }
+                                        if (shelf.layout == ShelfLayout.LIST ||
+                                            (shelfIndex == 0 && shelf.title.equals(RECENTS_TITLE, ignoreCase = true))
+                                        ) {
+                                            RecentShelf(
+                                                shelf = shelf,
+                                                onItemClick = openItem,
+                                                onItemLongPress = onItemLongPress,
+                                                currentSong = currentSong,
+                                                isPlaying = isPlaying,
+                                            )
+                                        } else {
+                                            Shelf(
+                                                shelf = shelf,
+                                                onItemClick = openItem,
+                                                onItemLongPress = onItemLongPress,
+                                                currentSong = currentSong,
+                                                isPlaying = isPlaying,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if (loadingMore) feedMoreSkeleton()
                 }
             }

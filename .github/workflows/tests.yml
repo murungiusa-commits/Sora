@@ -12,6 +12,8 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -46,6 +48,23 @@ jobs:
           set +e
           ./gradlew :app:testDevDebugUnitTest -Pkisetsu.bundleWear=false --no-daemon > test-output.log 2>&1
           code=$?
-          grep -E "FAILED|tests completed|e: file" test-output.log | head -120 > test-failures.txt || true
+          {
+            echo "exit=$code"
+            grep -aE "FAILED|tests completed|^e: |Method too large|What went wrong" test-output.log | head -120 || true
+            echo "--- tail ---"
+            tail -c 4000 test-output.log | tr -d '\000'
+          } > test-failures.txt
           cat test-failures.txt
           exit $code
+
+      - name: Publish failure report to ci-logs branch
+        if: failure()
+        run: |
+          git config user.email "sora-ci@users.noreply.github.com"
+          git config user.name "Sora CI"
+          git checkout --orphan ci-logs-tmp
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          cp test-failures.txt /tmp/test-failures.txt
+          git add -f test-failures.txt
+          git commit -q -m "CI failure report for ${GITHUB_SHA}" || true
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:ci-logs

@@ -3,6 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Tells Wi-Fi from mobile data, so the matching quality ceiling applies. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -736,6 +737,31 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <!-- Quick Settings tile: open music recognition. -->
+        <service
+            android:name=".recognition.LightningTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_notification_logo"
+            android:label="Music recognition"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Quick launch widget for music recognition. -->
+        <receiver
+            android:name=".recognition.LightningWidgetProvider"
+            android:exported="false"
+            android:label="Music recognition">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/lightning_widget_info" />
+        </receiver>
 
         <!-- The transport buttons. Reached only by this app's own PendingIntents. -->
         <receiver

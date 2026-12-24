@@ -2382,7 +2382,7 @@ class PlaybackService : MediaLibraryService() {
         stationActionJob?.cancel()
         stationActionJob = scope.launch {
             val radioSeed = seed.copy(radioName = seed.title)
-            val related = loadAutoplayTracks(
+            val related = com.music.bitchord.data.AiMusicFilter.filter(loadAutoplayTracks(
                 existing = listOf(radioSeed),
                 seedSong = radioSeed,
                 limit = INITIAL_STATION_TRACKS,
@@ -2393,7 +2393,7 @@ class PlaybackService : MediaLibraryService() {
                     about = seed.videoId,
                 )
                 return@launch
-            }
+            })
             if (related.isEmpty()) return@launch
 
             val activePlayer = player ?: return@launch
@@ -3897,14 +3897,14 @@ class PlaybackService : MediaLibraryService() {
                     if (at >= 0) activePlayer.getMediaItemAt(at).toSong() else current
                 }
                 val result = loadAutoplayTracks(existing, seedSong, remaining)
-                val resolved = result.getOrElse {
+                val resolved = com.music.bitchord.data.AiMusicFilter.filter(result.getOrElse {
                     TrackLog.w(
                         "BitChord",
                         "notification autoplay failed: ${it.message}",
                         about = current.videoId,
                     )
                     emptyList()
-                }
+                })
                 val latestPlayer = player ?: return@launch
                 val latestParty = ListenTogether.state.value
                 if (!autoplayEnabled(latestParty) ||
@@ -8113,6 +8113,15 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             AppSettings.spatialAudio.collect { applySpatialAudioEnabled() }
         }
+        scope.launch { AppSettings.spatialAudioMode.collect { applySpatialAudioEnabled() } }
+        scope.launch { AppSettings.spatialDirection.collect { applySpatialAudioEnabled() } }
+        scope.launch { AppSettings.spatialMotion.collect { applySpatialAudioEnabled() } }
+        scope.launch { AppSettings.spatialX.collect { applySpatialAudioEnabled() } }
+        scope.launch { AppSettings.spatialY.collect { applySpatialAudioEnabled() } }
+        scope.launch { AppSettings.barrxDistance.collect { applySpatialAudioEnabled() } }
+        scope.launch { AppSettings.barrxAutoMotion.collect { applySpatialAudioEnabled() } }
+        scope.launch { AppSettings.barrxOrbitRadius.collect { applySpatialAudioEnabled() } }
+        scope.launch { AppSettings.dtsxWidth.collect { applySpatialAudioEnabled() } }
         scope.launch {
             AppSettings.soundShapingEnabled.collect { applySoundShaping() }
         }
@@ -8200,8 +8209,46 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun applySpatialAudioEnabled() {
         val enabled = AppSettings.spatialAudio.value && !activeTrackIsDolbyAtmos
+        val mode = when (AppSettings.spatialAudioMode.value) {
+            com.music.bitchord.data.settings.SpatialAudioMode.ATMOS -> 1
+            com.music.bitchord.data.settings.SpatialAudioMode.SURROUND -> 2
+            com.music.bitchord.data.settings.SpatialAudioMode.CINEMA -> 3
+            com.music.bitchord.data.settings.SpatialAudioMode.DTSX -> 5
+            com.music.bitchord.data.settings.SpatialAudioMode.BARRX_PRO -> 6
+        }
+        val direction = when (AppSettings.spatialDirection.value) {
+            com.music.bitchord.data.settings.SpatialDirection.BACK -> 1
+            com.music.bitchord.data.settings.SpatialDirection.ABOVE -> 2
+            com.music.bitchord.data.settings.SpatialDirection.BELOW -> 3
+            else -> 0
+        }
+        val motion = AppSettings.spatialMotion.value
+        val dtsxWidth = AppSettings.dtsxWidth.value
+        val sx = AppSettings.spatialX.value
+        val sy = AppSettings.spatialY.value
+        val bxDist = AppSettings.barrxDistance.value
+        val bxAuto = AppSettings.barrxAutoMotion.value
+        val bxOrbit = AppSettings.barrxOrbitRadius.value
         spatialAudioProcessorA.enabled = enabled
         spatialAudioProcessorB.enabled = enabled
+        spatialAudioProcessorA.mode = mode
+        spatialAudioProcessorB.mode = mode
+        spatialAudioProcessorA.direction = direction
+        spatialAudioProcessorB.direction = direction
+        spatialAudioProcessorA.motion = motion
+        spatialAudioProcessorB.motion = motion
+        spatialAudioProcessorA.dtsxWidth = dtsxWidth
+        spatialAudioProcessorB.dtsxWidth = dtsxWidth
+        spatialAudioProcessorA.spatialX = sx
+        spatialAudioProcessorB.spatialX = sx
+        spatialAudioProcessorA.spatialY = sy
+        spatialAudioProcessorB.spatialY = sy
+        spatialAudioProcessorA.spatialDistance = bxDist
+        spatialAudioProcessorB.spatialDistance = bxDist
+        spatialAudioProcessorA.autoMotion = bxAuto
+        spatialAudioProcessorB.autoMotion = bxAuto
+        spatialAudioProcessorA.orbitRadius = bxOrbit
+        spatialAudioProcessorB.orbitRadius = bxOrbit
     }
 
     /** Copies the Sound Shaping sliders into both players' processors. */

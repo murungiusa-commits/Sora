@@ -18,6 +18,8 @@ import com.music.bitchord.playback.AutoMixVisualFeed
 import com.music.bitchord.playback.EqLayout
 import com.music.bitchord.playback.EqualizerPreset
 import com.music.bitchord.ui.player.AutoMixArtworkPreferences
+import com.music.bitchord.data.model.HomeLayout
+import kotlinx.serialization.json.Json
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -106,6 +108,21 @@ enum class BitPerfectMode {
  * [LOSSLESS] has no streaming counterpart at all: it is the only rung that lets
  * a configured source's bit-exact file end up as a file on disk.
  */
+enum class SpatialAudioMode(val label: String, val detail: String) {
+    BARRX_PRO("RTS: 3D", "Flagship 3D dome: far, crisp, tactile, with real-time direction"),
+    ATMOS("Dolby Atmos", "Deeper 3D wrap-around, more immersive"),
+    SURROUND("Spatial Audio", "Apple-like 3D depth: layered, crisp, immersive"),
+    CINEMA("Cinema 4DX", "Every instrument placed at a different 3D angle, cinema-like"),
+    DTSX("DTS:X", "Studio-speaker width, externalization, and crisp punch for headphones"),
+}
+
+enum class SpatialDirection(val label: String) {
+    FRONT("In front"),
+    BACK("Behind"),
+    ABOVE("Above"),
+    BELOW("Below"),
+}
+
 enum class DownloadQuality(
     /** Ceiling for the YouTube Opus ladder. [Int.MAX_VALUE] means "whichever rung is best". */
     val maxKbps: Int,
@@ -420,6 +437,18 @@ object AppSettings {
      * us a stereo stream, so there's no Atmos-style source to render.
      */
     val spatialAudio = MutableStateFlow(false)
+    val spatialAudioMode = MutableStateFlow(SpatialAudioMode.BARRX_PRO)
+    val spatialAudioModeInt = MutableStateFlow(6)
+    val spatialAudioModeChosen = MutableStateFlow(false)
+    val spatialDirection = MutableStateFlow(SpatialDirection.FRONT)
+    val spatialX = MutableStateFlow(0f)
+    val spatialY = MutableStateFlow(0f)
+    val barrxDistance = MutableStateFlow(0.45f)
+    val barrxAutoMotion = MutableStateFlow(false)
+    val barrxOrbitRadius = MutableStateFlow(0.95f)
+    val spatialMotion = MutableStateFlow(true)
+    val dtsxWidth = MutableStateFlow(65)
+    val dtsxBassPunch = MutableStateFlow(true)
 
     /** Sound Shaping: extra bass, treble, vocal and loudness shaping on top of the equaliser. */
     val soundShapingEnabled = MutableStateFlow(false)
@@ -528,6 +557,24 @@ object AppSettings {
 
     /** Hides the "Playing from" / "Played by" caption at the top of the main player. */
     val hideSongStatus = MutableStateFlow(false)
+
+    val lightningApiToken = MutableStateFlow("")
+    val partyModeEnabled = MutableStateFlow(false)
+    val partyModePlus = MutableStateFlow(false)
+    val partyEnergy = MutableStateFlow("HYPE")
+    val partyClean = MutableStateFlow(false)
+    val partyLoudness = MutableStateFlow(true)
+    val smartPacksWeekly = MutableStateFlow(true)
+    val smartPacksLastRefresh = MutableStateFlow(0L)
+
+    /** Hides likely AI-generated tracks from search, radio and related lists. */
+    val hideAiMusic = MutableStateFlow(false)
+
+    /** The listener's Home rows, order and visibility. */
+    val homeLayout = MutableStateFlow(HomeLayout.Default)
+
+    /** Saves a weekly full backup into Downloads. */
+    val autoBackupEnabled = MutableStateFlow(false)
 
     /** Hides the lyrics preview strip on the main and mini player screens. */
     val hideLyricsPreview = MutableStateFlow(false)
@@ -1067,8 +1114,12 @@ object AppSettings {
      * each open of the encrypted store is a keystore round trip, and a second
      * one here was a measurable slice of cold start.
      */
+    private val homeLayoutJson = Json { ignoreUnknownKeys = true }
+    private var appContext: Context? = null
+
     fun init(context: Context, authStore: AuthStore) {
         prefs = context.getSharedPreferences("bitchord_settings", Context.MODE_PRIVATE)
+        appContext = context.applicationContext
         this.authStore = authStore
         moveSecretsOutOfSettings()
         com.music.bitchord.data.spotify.LocalPlaylistStore.init(context)
@@ -1081,6 +1132,9 @@ object AppSettings {
         )
         readAll()
         watchConnection(context)
+        if (autoBackupEnabled.value) {
+            com.music.bitchord.data.stats.BackupAuto.sync(context.applicationContext, true)
+        }
     }
 
     /**
@@ -1180,6 +1234,41 @@ object AppSettings {
         directSourceStream.value = prefs.getBoolean(KEY_DIRECT_SOURCE_STREAM, false)
         youtubePremiumAudio.value = prefs.getBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, false)
         spatialAudio.value = prefs.getBoolean(KEY_SPATIAL_AUDIO, false)
+        spatialAudioMode.value = runCatching {
+            SpatialAudioMode.valueOf(prefs.getString(KEY_SPATIAL_AUDIO_MODE, null) ?: SpatialAudioMode.BARRX_PRO.name)
+        }.getOrDefault(SpatialAudioMode.BARRX_PRO)
+        spatialAudioModeChosen.value = prefs.getBoolean(KEY_SPATIAL_AUDIO_MODE_CHOSEN, false)
+        spatialAudioModeInt.value = when (spatialAudioMode.value) {
+            SpatialAudioMode.BARRX_PRO -> 6
+            SpatialAudioMode.ATMOS -> 1
+            SpatialAudioMode.SURROUND -> 2
+            SpatialAudioMode.CINEMA -> 3
+            SpatialAudioMode.DTSX -> 5
+        }
+        spatialDirection.value = runCatching { SpatialDirection.valueOf(prefs.getString(KEY_SPATIAL_AUDIO_DIRECTION, null) ?: SpatialDirection.FRONT.name) }.getOrDefault(SpatialDirection.FRONT)
+        spatialX.value = prefs.getFloat(KEY_SPATIAL_X, 0f).coerceIn(-1f, 1f)
+        spatialY.value = prefs.getFloat(KEY_SPATIAL_Y, 0f).coerceIn(-1f, 1f)
+        barrxDistance.value = prefs.getFloat(KEY_BARRX_DISTANCE, 0.45f).coerceIn(0f, 1f)
+        barrxAutoMotion.value = prefs.getBoolean(KEY_BARRX_AUTO_MOTION, false)
+        barrxOrbitRadius.value = prefs.getFloat(KEY_BARRX_ORBIT_RADIUS, 0.95f).coerceIn(0.20f, 1f)
+        spatialMotion.value = prefs.getBoolean(KEY_SPATIAL_AUDIO_MOTION, true)
+        dtsxWidth.value = prefs.getInt(KEY_DTSX_WIDTH, 65).coerceIn(0, 100)
+        dtsxBassPunch.value = prefs.getBoolean(KEY_DTSX_BASS_PUNCH, true)
+        lightningApiToken.value = prefs.getString(KEY_LIGHTNING_API_TOKEN, "") ?: ""
+        partyModeEnabled.value = prefs.getBoolean(KEY_PARTY_MODE, false)
+        partyModePlus.value = prefs.getBoolean(KEY_PARTY_MODE_PLUS, false)
+        partyEnergy.value = prefs.getString(KEY_PARTY_ENERGY, "HYPE") ?: "HYPE"
+        partyClean.value = prefs.getBoolean(KEY_PARTY_CLEAN, false)
+        partyLoudness.value = prefs.getBoolean(KEY_PARTY_LOUDNESS, true)
+        smartPacksWeekly.value = prefs.getBoolean(KEY_SMART_PACKS_WEEKLY, true)
+        smartPacksLastRefresh.value = prefs.getLong(KEY_SMART_PACKS_REFRESH, 0L)
+        hideAiMusic.value = prefs.getBoolean(KEY_HIDE_AI_MUSIC, false)
+        homeLayout.value = prefs.getString(KEY_HOME_LAYOUT, null)
+            ?.let { stored ->
+                runCatching { homeLayoutJson.decodeFromString(HomeLayout.serializer(), stored) }.getOrNull()
+            }
+            ?: HomeLayout.Default
+        autoBackupEnabled.value = prefs.getBoolean(KEY_AUTO_BACKUP_ENABLED, false)
         soundShapingEnabled.value = prefs.getBoolean(KEY_SOUND_SHAPING_ENABLED, false)
         soundGainDb.value = prefs.getInt(KEY_SOUND_GAIN_DB, 0).coerceIn(-12, 12)
         soundBassDb.value = prefs.getInt(KEY_SOUND_BASS_DB, 0).coerceIn(-12, 12)
@@ -1662,6 +1751,60 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_SPATIAL_AUDIO, value).apply()
     }
 
+    fun setSpatialAudioMode(value: SpatialAudioMode) {
+        spatialAudioMode.value = value
+        spatialAudioModeChosen.value = true
+        spatialAudioModeInt.value = when (value) {
+            SpatialAudioMode.BARRX_PRO -> 6
+            SpatialAudioMode.ATMOS -> 1
+            SpatialAudioMode.SURROUND -> 2
+            SpatialAudioMode.CINEMA -> 3
+            SpatialAudioMode.DTSX -> 5
+        }
+        prefs.edit()
+            .putString(KEY_SPATIAL_AUDIO_MODE, value.name)
+            .putBoolean(KEY_SPATIAL_AUDIO_MODE_CHOSEN, true)
+            .apply()
+    }
+
+    fun setSpatialDirection(value: SpatialDirection) {
+        spatialDirection.value = value
+        prefs.edit().putString(KEY_SPATIAL_AUDIO_DIRECTION, value.name).apply()
+    }
+
+    fun setSpatialMotion(value: Boolean) {
+        spatialMotion.value = value
+        prefs.edit().putBoolean(KEY_SPATIAL_AUDIO_MOTION, value).apply()
+    }
+
+    fun setBarrxDistance(value: Float) {
+        val v = value.coerceIn(0f, 1f)
+        barrxDistance.value = v
+        prefs.edit().putFloat(KEY_BARRX_DISTANCE, v).apply()
+    }
+
+    fun setBarrxAutoMotion(value: Boolean) {
+        barrxAutoMotion.value = value
+        prefs.edit().putBoolean(KEY_BARRX_AUTO_MOTION, value).apply()
+    }
+
+    fun setBarrxOrbitRadius(value: Float) {
+        val v = value.coerceIn(0.20f, 1f)
+        barrxOrbitRadius.value = v
+        prefs.edit().putFloat(KEY_BARRX_ORBIT_RADIUS, v).apply()
+    }
+
+    fun setDtsxWidth(value: Int) {
+        val v = value.coerceIn(0, 100)
+        dtsxWidth.value = v
+        prefs.edit().putInt(KEY_DTSX_WIDTH, v).apply()
+    }
+
+    fun setDtsxBassPunch(value: Boolean) {
+        dtsxBassPunch.value = value
+        prefs.edit().putBoolean(KEY_DTSX_BASS_PUNCH, value).apply()
+    }
+
     fun setEqualizerEnabled(value: Boolean) {
         equalizerEnabled.value = value
         prefs.edit().putBoolean(KEY_EQ_ENABLED, value).apply()
@@ -1807,6 +1950,68 @@ object AppSettings {
     fun setMiniLyricsPlacement(value: com.music.bitchord.ui.player.MiniLyricsPlacement) {
         miniLyricsPlacement.value = value
         prefs.edit().putString(KEY_MINI_LYRICS_PLACEMENT, value.name).apply()
+    }
+
+    fun setLightningApiToken(value: String) {
+        lightningApiToken.value = value
+        prefs.edit().putString(KEY_LIGHTNING_API_TOKEN, value).apply()
+    }
+
+    fun setPartyModeEnabled(value: Boolean) {
+        partyModeEnabled.value = value
+        prefs.edit().putBoolean(KEY_PARTY_MODE, value).apply()
+    }
+
+    fun setPartyModePlus(value: Boolean) {
+        partyModePlus.value = value
+        prefs.edit().putBoolean(KEY_PARTY_MODE_PLUS, value).apply()
+    }
+
+    fun setPartyEnergy(value: String) {
+        partyEnergy.value = value
+        prefs.edit().putString(KEY_PARTY_ENERGY, value).apply()
+    }
+
+    fun setPartyClean(value: Boolean) {
+        partyClean.value = value
+        prefs.edit().putBoolean(KEY_PARTY_CLEAN, value).apply()
+    }
+
+    fun setPartyLoudness(value: Boolean) {
+        partyLoudness.value = value
+        prefs.edit().putBoolean(KEY_PARTY_LOUDNESS, value).apply()
+    }
+
+    fun setSmartPacksWeekly(value: Boolean) {
+        smartPacksWeekly.value = value
+        prefs.edit().putBoolean(KEY_SMART_PACKS_WEEKLY, value).apply()
+    }
+
+    fun markSmartPacksRefreshed() {
+        val now = System.currentTimeMillis()
+        smartPacksLastRefresh.value = now
+        prefs.edit().putLong(KEY_SMART_PACKS_REFRESH, now).apply()
+    }
+
+    fun setHideAiMusic(value: Boolean) {
+        hideAiMusic.value = value
+        prefs.edit().putBoolean(KEY_HIDE_AI_MUSIC, value).apply()
+    }
+
+    /** Saves the listener's Home order and visibility. An empty layout restores the default. */
+    fun setHomeLayout(layout: HomeLayout) {
+        homeLayout.value = layout
+        prefs.edit()
+            .putString(KEY_HOME_LAYOUT, homeLayoutJson.encodeToString(HomeLayout.serializer(), layout))
+            .apply()
+    }
+
+    fun resetHomeLayout() = setHomeLayout(HomeLayout.Default)
+
+    fun setAutoBackupEnabled(value: Boolean) {
+        autoBackupEnabled.value = value
+        prefs.edit().putBoolean(KEY_AUTO_BACKUP_ENABLED, value).apply()
+        appContext?.let { com.music.bitchord.data.stats.BackupAuto.sync(it, value) }
     }
 
     fun setHideLyricsPreview(value: Boolean) {
@@ -2763,7 +2968,29 @@ object AppSettings {
     private const val KEY_DIRECT_SOURCE_STREAM = "direct_source_stream"
     private const val KEY_YOUTUBE_PREMIUM_AUDIO = "youtube_premium_audio"
     private const val KEY_SPATIAL_AUDIO = "spatial_audio"
+    private const val KEY_SPATIAL_AUDIO_MODE = "spatial_audio_mode"
+    private const val KEY_SPATIAL_AUDIO_MODE_CHOSEN = "spatial_audio_mode_chosen"
+    private const val KEY_SPATIAL_AUDIO_DIRECTION = "spatial_audio_direction"
+    private const val KEY_SPATIAL_X = "spatial_x"
+    private const val KEY_SPATIAL_Y = "spatial_y"
+    private const val KEY_BARRX_DISTANCE = "barrx_distance"
+    private const val KEY_BARRX_AUTO_MOTION = "barrx_auto_motion"
+    private const val KEY_BARRX_ORBIT_RADIUS = "barrx_orbit_radius"
+    private const val KEY_SPATIAL_AUDIO_MOTION = "spatial_audio_motion"
+    private const val KEY_DTSX_WIDTH = "dtsx_width"
+    private const val KEY_DTSX_BASS_PUNCH = "dtsx_bass_punch"
     private const val KEY_VIDEO_DEFAULT_QUALITY = "video_default_quality"
+    private const val KEY_LIGHTNING_API_TOKEN = "lightning_api_token"
+    private const val KEY_PARTY_MODE = "party_mode"
+    private const val KEY_PARTY_MODE_PLUS = "party_mode_plus"
+    private const val KEY_PARTY_ENERGY = "party_energy"
+    private const val KEY_PARTY_CLEAN = "party_clean"
+    private const val KEY_PARTY_LOUDNESS = "party_loudness"
+    private const val KEY_SMART_PACKS_WEEKLY = "smart_packs_weekly"
+    private const val KEY_SMART_PACKS_REFRESH = "smart_packs_refresh"
+    private const val KEY_HIDE_AI_MUSIC = "hide_ai_music"
+    private const val KEY_HOME_LAYOUT = "home_layout"
+    private const val KEY_AUTO_BACKUP_ENABLED = "auto_backup_enabled"
     private const val KEY_MINI_LYRICS_PLACEMENT = "mini_lyrics_placement"
     private const val KEY_SOUND_SHAPING_ENABLED = "sound_shaping_enabled"
     private const val KEY_SOUND_GAIN_DB = "sound_gain_db"

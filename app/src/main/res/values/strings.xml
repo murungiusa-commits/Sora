@@ -1563,4 +1563,9 @@
     <string name="replay_year_summary_minutes">Minutes listened</string>
     <string name="replay_year_mute">Mute the story</string>
     <string name="replay_year_unmute">Unmute the story</string>
+    <string name="connect_to_pc">Connect to PC</string>
+    <string name="customize_home">Customize Home</string>
+    <string name="customize_home_subtitle">Choose the order and visibility of Home rows</string>
+    <string name="home_section_top_picks">Top Picks for You</string>
+    <string name="lightning_widget_description">Identify a song playing around you</string>
 </resources>

@@ -176,6 +176,7 @@ import com.music.bitchord.data.settings.ThemeMode
 import com.music.bitchord.data.settings.AppFont
 import com.music.bitchord.data.settings.PlayerTheme
 import com.music.bitchord.data.stats.Backup
+import com.music.bitchord.data.stats.PlaylistM3u
 import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.ui.player.fullBleedArtworkAvailable
 import kotlinx.coroutines.launch
@@ -218,6 +219,13 @@ fun SettingsScreen(
     onConfirmBitPerfect: (BitPerfectMode) -> Unit,
     /** Asks before a DAC with no settable volume may play at full scale. */
     onConfirmFixedVolume: () -> Unit,
+    onConnect: () -> Unit = {},
+    onRecognizeMusic: () -> Unit = {},
+    onCatchUp: () -> Unit = {},
+    onPartyMode: () -> Unit = {},
+    onPlaylistDoctor: () -> Unit = {},
+    onOfflinePacks: () -> Unit = {},
+    onCustomizeHome: () -> Unit = {},
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
     /**
@@ -250,6 +258,7 @@ fun SettingsScreen(
     // which caches the codec-list walk for the life of the process.
     val dolbyAtmosSupported = DeviceCodecs.playsDolbyAtmos
     val spatialAudio by AppSettings.spatialAudio.collectAsStateWithLifecycle()
+    val spatialAudioMode by AppSettings.spatialAudioMode.collectAsStateWithLifecycle()
     val nerdStats by AppSettings.showNerdStats.collectAsStateWithLifecycle()
     val bestPart by AppSettings.showBestPart.collectAsStateWithLifecycle()
     val listenTogetherButton by AppSettings.showListenTogetherButton.collectAsStateWithLifecycle()
@@ -368,10 +377,14 @@ fun SettingsScreen(
     // check by looking at the app afterwards. Held per direction, or an import's
     // result reports itself under the word "Export".
     var exportStatus by remember { mutableStateOf<String?>(null) }
+    var playlistsStatus by remember { mutableStateOf<String?>(null) }
+    val autoBackupEnabled by AppSettings.autoBackupEnabled.collectAsStateWithLifecycle()
+    val hideAiMusic by AppSettings.hideAiMusic.collectAsStateWithLifecycle()
     var importStatus by remember { mutableStateOf<String?>(null) }
     var confirmImport by remember { mutableStateOf(false) }
     var confirmClearSongCache by remember { mutableStateOf(false) }
     var confirmDeleteAutomixModel by remember { mutableStateOf(false) }
+    var showSpatialModeDialog by remember { mutableStateOf(false) }
     var showPerformanceWarning by remember { mutableStateOf(false) }
     var showPerformanceConfirmation by remember { mutableStateOf(false) }
     val backupScope = rememberCoroutineScope()
@@ -524,6 +537,77 @@ fun SettingsScreen(
                         } ?: stringResource(R.string.listen_together_subtitle),
                         badge = party.members.size.takeIf { party.inParty && it > 1 }?.toString(),
                         onClick = onListenTogether,
+                    )
+                }
+                val connectTitle = stringResource(R.string.connect_to_pc)
+                row(connectTitle, "pc", "desktop", "computer", "laptop", "devices", "connect", "transfer") {
+                    SettingsRow(
+                        icon = SfIcons.Settings,
+                        title = connectTitle,
+                        subtitle = "Play on your PC on the same network",
+                        onClick = onConnect,
+                    )
+                }
+                row("Music recognition", "shazam", "identify", "listen", "microphone", "song finder", "recognize") {
+                    SettingsRow(
+                        icon = SfIcons.AutoAwesome,
+                        title = "Music recognition",
+                        subtitle = "Identify a song playing around you",
+                        onClick = onRecognizeMusic,
+                    )
+                }
+                row("Catch Up Hub", "resume", "catch up", "missed", "comeback", "finish") {
+                    SettingsRow(
+                        icon = SfIcons.History,
+                        title = "Catch Up Hub",
+                        subtitle = "Resume, missed releases and playlists to finish",
+                        onClick = onCatchUp,
+                    )
+                }
+                row("Party Mode", "party", "dj", "mix", "club", "host", "drop") {
+                    SettingsRow(
+                        icon = SfIcons.Waves,
+                        title = "Party Mode",
+                        subtitle = "Live DJ transitions and host controls",
+                        onClick = onPartyMode,
+                    )
+                }
+                row("Playlist Doctor", "clean", "duplicates", "fix", "sort", "playlist doctor") {
+                    SettingsRow(
+                        icon = SfIcons.PlaylistPlay,
+                        title = "Playlist Doctor",
+                        subtitle = "Remove duplicates, tidy order and fill missing hits",
+                        onClick = onPlaylistDoctor,
+                    )
+                }
+                row("Smart Offline Packs", "download", "offline", "gym", "night drive", "focus", "packs") {
+                    SettingsRow(
+                        icon = SfIcons.Download,
+                        title = "Smart Offline Packs",
+                        subtitle = "Gym, Night Drive, Focus and Favorites backup bundles",
+                        onClick = onOfflinePacks,
+                    )
+                }
+                row("Customize Home", "home", "layout", "sections", "reorder", "hide") {
+                    SettingsRow(
+                        icon = SfIcons.Tune,
+                        title = "Customize Home",
+                        subtitle = "Choose the order and visibility of Home rows",
+                        onClick = onCustomizeHome,
+                    )
+                }
+                row("Hide AI-generated music", "ai", "filter", "generated", "suno", "udio") {
+                    SettingsRow(
+                        icon = SfIcons.FilterAlt,
+                        title = "Hide AI-generated music",
+                        subtitle = "Hide likely AI-made tracks from search, radio and related lists",
+                        trailing = {
+                            IosSwitch(
+                                checked = hideAiMusic,
+                                onCheckedChange = AppSettings::setHideAiMusic,
+                            )
+                        },
+                        onClick = { AppSettings.setHideAiMusic(!hideAiMusic) },
                     )
                 }
             }
@@ -1086,6 +1170,18 @@ fun SettingsScreen(
                             )
                         },
                         onClick = { AppSettings.setSpatialAudio(!spatialAudio) },
+                    )
+                }
+            }
+            val spatialModeTitle = "Spatial audio mode"
+            row(spatialModeTitle, "spatial", "3d", "mode", "surround", "atmos") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.SurroundSound,
+                        title = spatialModeTitle,
+                        subtitle = spatialAudioMode.label,
+                        value = spatialAudioMode.label,
+                        onClick = { showSpatialModeDialog = true },
                     )
                 }
             }
@@ -1846,6 +1942,39 @@ fun SettingsScreen(
                     onClick = { confirmImport = true },
                 )
             }
+            val autoBackupTitle = "Weekly automatic backup"
+            row(autoBackupTitle, "backup", "automatic", "weekly", "downloads") {
+                SettingsRow(
+                    icon = SfIcons.YourData,
+                    title = autoBackupTitle,
+                    subtitle = "Save the full backup to Downloads every week",
+                    trailing = {
+                        IosSwitch(
+                            checked = autoBackupEnabled,
+                            onCheckedChange = AppSettings::setAutoBackupEnabled,
+                        )
+                    },
+                    onClick = { AppSettings.setAutoBackupEnabled(!autoBackupEnabled) },
+                )
+            }
+            val exportPlaylistsTitle = "Export playlists (.m3u)"
+            row(exportPlaylistsTitle, "playlist", "m3u", "backup", "download") {
+                SettingsRow(
+                    icon = SfIcons.PlaylistPlay,
+                    title = exportPlaylistsTitle,
+                    subtitle = playlistsStatus ?: "Save your local playlists to Downloads as an M3U file",
+                    onClick = {
+                        backupScope.launch {
+                            playlistsStatus = "Saving playlists..."
+                            val result = PlaylistM3u.downloadToPhone(context)
+                            playlistsStatus = result.fold(
+                                onSuccess = { name -> "Saved to Downloads/$name" },
+                                onFailure = { context.getString(R.string.export_failed, it.message ?: context.getString(R.string.unknown_error)) },
+                            )
+                        }
+                    },
+                )
+            }
             val driveBackupTitle = stringResource(R.string.drive_backup_title)
             row(driveBackupTitle, "backup", "restore", "google", "drive", "cloud") {
                 DriveBackupSettingsRow(title = driveBackupTitle, onClick = onDriveBackup)
@@ -2227,6 +2356,30 @@ fun SettingsScreen(
         )
     }
 
+    if (showSpatialModeDialog) {
+        AlertDialog(
+            onDismissRequest = { showSpatialModeDialog = false },
+            title = { Text("Spatial audio mode") },
+            text = {
+                Column {
+                    com.music.bitchord.data.settings.SpatialAudioMode.entries.forEach { mode ->
+                        TextButton(
+                            onClick = {
+                                AppSettings.setSpatialAudioMode(mode)
+                                AppSettings.setSpatialAudio(true)
+                                showSpatialModeDialog = false
+                            },
+                        ) {
+                            Text(if (mode == spatialAudioMode) "✓ ${mode.label}" else mode.label)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSpatialModeDialog = false }) { Text(stringResource(R.string.done)) }
+            },
+        )
+    }
     if (showPerformanceWarning) {
         AlertDialog(
             onDismissRequest = { showPerformanceWarning = false },

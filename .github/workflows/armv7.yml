@@ -100,6 +100,23 @@ jobs:
           name: sora-armv7-apk
           path: app/build/outputs/apk/prod/release/*armeabi-v7a*.apk
 
+      - name: Publish GitHub release with the APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.2.107"
+          APK=$(ls app/build/outputs/apk/prod/release/*armeabi-v7a*.apk | head -1)
+          cp "$APK" "$RUNNER_TEMP/sora-armv7-$TAG.apk"
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$RUNNER_TEMP/sora-armv7-$TAG.apk" --clobber --repo "${{ github.repository }}"
+          else
+            gh release create "$TAG" "$RUNNER_TEMP/sora-armv7-$TAG.apk" \
+              --repo "${{ github.repository }}" \
+              --target "${{ github.sha }}" \
+              --title "Sora $TAG (armeabi-v7a)" \
+              --notes "Sora with Barr-Music features: loudness normalization for local and downloaded songs, default music-video quality, in-place portrait fullscreen video, one-line lyric mode, Sound Shaping, Spatial Audio modes, Extras hub, music recognition, home layout editor, AI music filter, M3U playlist export, weekly automatic backup."
+          fi
+
       # Tests run after the APK is built and uploaded, so a known failing test
       # in the upstream suite cannot stop the APK from being delivered.
       - name: Unit tests

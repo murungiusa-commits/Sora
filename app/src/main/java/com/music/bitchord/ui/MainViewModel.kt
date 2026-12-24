@@ -2194,7 +2194,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun isCurrentHomeLoad(identity: String?, generation: Long) =
         identity == listenerKey() && generation == homeLoadGeneration.get()
 
+    private fun filterHomeShelves(shelves: List<HomeShelf>): List<HomeShelf> {
+        if (!com.music.bitchord.data.AiMusicFilter.isEnabled()) return shelves
+        return shelves.mapNotNull { shelf ->
+            val items = shelf.items.filter { item ->
+                !com.music.bitchord.data.AiMusicFilter.isLikelyAiText(item.title, item.subtitle)
+            }
+            if (items.isEmpty()) null else shelf.copy(items = items)
+        }
+    }
+
     private fun publishHomeShelves(shelves: List<HomeShelf>, prepend: Boolean = false) {
+        val shelves = filterHomeShelves(shelves)
         val existing = (_home.value as? UiState.Success)?.data.orEmpty()
         if (prepend) {
             // YouTube's core home can also contain a stale "Recently played"
@@ -2793,7 +2804,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (stillCurrent) {
                 next.onSuccess { page ->
                     val current = (_results.value as? UiState.Success)?.data.orEmpty()
-                    val merged = (current + page.rows).distinctBy(::searchResultKey)
+                    val merged = (current + com.music.bitchord.data.AiMusicFilter.filterSearchResults(page.rows)).distinctBy(::searchResultKey)
                     searchCache.put(session.key, SearchCacheEntry(merged, page.continuation))
                     searchSession = session.copy(continuation = page.continuation)
                     _results.value = UiState.Success(merged)
@@ -2882,7 +2893,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         key: String,
         requestId: Long,
     ): UiState<List<SearchResult>> {
-        val rows = withPersonalUploads(page.rows)
+        val rows = com.music.bitchord.data.AiMusicFilter.filterSearchResults(withPersonalUploads(page.rows))
         if (rows.isEmpty()) return UiState.Error(text(R.string.no_results))
         searchCache.put(key, SearchCacheEntry(rows, page.continuation))
         searchSession = SearchSession(key, requestId, _filter.value, page.continuation)

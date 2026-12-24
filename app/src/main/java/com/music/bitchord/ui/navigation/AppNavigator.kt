@@ -27,6 +27,12 @@ sealed interface AppRoute {
     data object Discord : AppRoute
     data object Spotify : AppRoute
     data object Downloads : AppRoute
+    data object Connect : AppRoute
+    data object RecognizeMusic : AppRoute
+    data object CatchUpHub : AppRoute
+    data object PartyMode : AppRoute
+    data object PlaylistDoctor : AppRoute
+    data object OfflinePacks : AppRoute
 
     /** Settings → Backup and Restore → Google Drive backup. */
     data object DriveBackup : AppRoute
