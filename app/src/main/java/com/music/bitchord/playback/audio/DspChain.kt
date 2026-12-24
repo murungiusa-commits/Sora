@@ -86,7 +86,9 @@ class DspChain(
         transition.process(block)
         // The equaliser and spatial widener leave their overs in place for the stages
         // after them to see; the loudness stage's limiter is what catches whatever survives.
-        loudness.holdLimiter = equalizer.isShaping || spatial.enabled || soundShaping.enabled
+        // Transition filtering can also push the mix past full scale.
+        loudness.holdLimiter = equalizer.isShaping || spatial.enabled || soundShaping.enabled ||
+            transition.isFiltering
         loudness.process(block)
     }
 

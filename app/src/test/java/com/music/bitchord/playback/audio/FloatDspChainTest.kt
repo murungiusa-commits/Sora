@@ -440,9 +440,10 @@ class FloatDspChainTest {
 
         val frames = 512
         val block = AudioBlock(channelCount = 2, capacityFrames = frames)
-        // Stereo signal with out-of-phase energy that triggers wide side expansion
+        // Stereo signal with out-of-phase energy that triggers wide side expansion.
+        // 1 kHz: the spatial stage removes low-frequency side energy (bass stays mono).
         for (f in 0 until frames) {
-            val s = 0.95f * sin(2.0 * PI * 100.0 * f / sampleRate).toFloat()
+            val s = 0.95f * sin(2.0 * PI * 1000.0 * f / sampleRate).toFloat()
             block.samples[f * 2] = s
             block.samples[f * 2 + 1] = -s
         }

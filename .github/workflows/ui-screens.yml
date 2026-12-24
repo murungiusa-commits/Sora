@@ -65,13 +65,25 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
+            set -x
+            mkdir -p screens
             APK=$(ls app/build/outputs/apk/dev/debug/*.apk | head -1)
             echo "Installing $APK"
+            adb devices
             adb install -r -t "$APK"
             adb shell settings put global window_animation_scale 0 || true
             adb shell am start -W -n com.kisetsu.pro.dev/com.music.bitchord.MainActivity
             sleep 15
-            python3 .github/ui_shots.py
+            adb shell dumpsys activity activities | grep -i kisetsu | head -5 || true
+            python3 .github/ui_shots.py || true
+            adb logcat -d > screens/logcat.txt || true
+            ls -la screens
+
+      - name: Emulator log
+        if: always()
+        run: |
+          adb devices > screens/emulator.txt 2>&1 || true
+          adb logcat -d -t 1500 >> screens/emulator.txt 2>&1 || true
 
       - name: Upload screenshots artifact
         if: always()
@@ -79,7 +91,7 @@ jobs:
         with:
           name: ui-screenshots
           path: screens/
-          if-no-files-found: warning
+          if-no-files-found: warn
 
       - name: Publish screenshots branch
         if: always()
@@ -93,6 +105,7 @@ jobs:
           git config user.name "Sora CI"
           git checkout --orphan ui-screenshots-tmp
           git rm -rf --cached . >/dev/null 2>&1 || true
+          find . -maxdepth 1 -mindepth 1 ! -name .git ! -name screens -exec rm -rf {} +
           rm -rf screens && cp -r /tmp/shots/screens .
           git add -f screens
           git commit -q -m "UI screenshots for ${GITHUB_SHA}" || true
