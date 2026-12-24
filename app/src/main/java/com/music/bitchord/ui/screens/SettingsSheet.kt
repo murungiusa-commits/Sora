@@ -1642,6 +1642,8 @@ fun SettingsScreen(
                         MiniLyricsPlacement.OFF -> stringResource(R.string.lyrics_mini_off)
                         MiniLyricsPlacement.BELOW_PHOTO -> stringResource(R.string.lyrics_mini_below)
                         MiniLyricsPlacement.SIDE -> stringResource(R.string.lyrics_mini_side)
+                        MiniLyricsPlacement.BOTTOM -> stringResource(R.string.lyrics_mini_bottom)
+                        MiniLyricsPlacement.START -> stringResource(R.string.lyrics_mini_start)
                     },
                     onClick = { onOpenChoice(SettingsChoiceKind.MINI_LYRICS_PLACEMENT) },
                 )
@@ -4005,6 +4007,8 @@ fun SettingsChoicePage(
                             MiniLyricsPlacement.OFF -> stringResource(R.string.lyrics_mini_off)
                             MiniLyricsPlacement.BELOW_PHOTO -> stringResource(R.string.lyrics_mini_below)
                             MiniLyricsPlacement.SIDE -> stringResource(R.string.lyrics_mini_side)
+                            MiniLyricsPlacement.BOTTOM -> stringResource(R.string.lyrics_mini_bottom)
+                            MiniLyricsPlacement.START -> stringResource(R.string.lyrics_mini_start)
                         }
                     },
                     footer = stringResource(R.string.lyrics_mini_placement_footer),

@@ -4249,7 +4249,7 @@ fun NowPlayingScreen(
 
 
                         // Optional one-line lyric just below the song photo.
-                        if (miniLyricsPlacement == MiniLyricsPlacement.BELOW_PHOTO && !lyricsOpen && !queueOpen) {
+                        if ((miniLyricsPlacement == MiniLyricsPlacement.BELOW_PHOTO || miniLyricsPlacement == MiniLyricsPlacement.START) && !lyricsOpen && !queueOpen) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -4710,6 +4710,25 @@ fun NowPlayingScreen(
                     // 24sp, taller again in Devanagari or Thai — so every track change
                     // (sung line → loading line) grew the deck and shrank the sleeve.
 
+                    if (miniLyricsPlacement == MiniLyricsPlacement.BOTTOM && !lyricsOpen && !queueOpen) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 2.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CurrentLyricStrip(
+                                lines = lyrics.orEmpty(),
+                                trackKey = song.videoId,
+                                playhead = lyricsPlayhead,
+                                isPlaying = isPlaying && position.advancing,
+                                durationMs = durationMs,
+                                lyricsUnavailable = lyricsUnavailable,
+                                loadingText = lyricsLoadingText,
+                                onClick = openLyrics,
+                            )
+                        }
+                    }
                     val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
                     Spacer(Modifier.height(2.dp))
                     PlayerScrubber(

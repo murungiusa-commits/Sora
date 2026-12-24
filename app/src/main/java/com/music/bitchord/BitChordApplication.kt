@@ -66,6 +66,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
     @kotlin.OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate() {
         super.onCreate()
+        runCatching { CrashShield.install(this) }
         // Android re-enables the manifest's default launcher alias on updates,
         // which leaves two icons for one app. Keep exactly one.
         AppIcon.reconcile(this)
@@ -122,14 +123,14 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // threads racing to create it. Joined before onCreate returns, so
         // nothing that runs after startup can see any of them half open.
         val backgroundInit = thread(name = "startup-init") {
-            SourceRegistry.init(this)
-            AndroidStreamHooks.initInnerTubeX(this)
+            runCatching { SourceRegistry.init(this) }
+            runCatching { AndroidStreamHooks.initInnerTubeX(this) }
             // Its own directory: canvas clips are looping video, not audio, and
             // belong in a cache AudioCache's own limit and eviction policy were
             // never sized for. See CanvasCache's doc for why this one exists at
             // all — it is the fix for canvas clips re-fetching the same few
             // seconds of video from the network on every loop.
-            CanvasCache.init(this)
+            runCatching { CanvasCache.init(this) }
         }
         // Migration-safe: an old single cookie becomes the first encrypted
         // session, while newer installs restore the profile the listener chose.
@@ -150,7 +151,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             // first would restore it into the value about to be wiped.
             restoredSession.profiles.firstOrNull { it.profileId == restoredSession.activeProfileId }
                 ?.let { Innertube.selectChannel(it.pageId, it.dataSyncId, it.authUser) }
-            CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
+            CoroutineScope(Dispatchers.IO).launch { runCatching { Innertube.ensureSessionScope() } }
         }
         AppSettings.init(this, authStore)
         // The song that ships with Musik. Its own thread: copying a few
@@ -163,13 +164,13 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         }
         // After AppSettings: fetches Automix's models as soon as Automix is on,
         // rather than waiting for the first song it would mix.
-        com.music.bitchord.playback.smart.AutomixModels.install(this)
+        runCatching { com.music.bitchord.playback.smart.AutomixModels.install(this) }
         // Restores the addon token, so the first search after a process restart
         // doesn't have to attest the device again.
-        com.music.bitchord.data.sources.addon.AddonAuth.init(this)
+        runCatching { com.music.bitchord.data.sources.addon.AddonAuth.init(this) }
         // Before anything resolves a track: an addon with `checkValidLossless`
         // is gated on this, and the gate reads "no" until it has looked.
-        com.music.bitchord.playback.audio.LosslessOutput.init(this)
+        runCatching { com.music.bitchord.playback.audio.LosslessOutput.init(this) }
         // Restores a party this device is still a member of, so a process death
         // mid-session is something the rest of the party never sees. The socket
         // and the clock offset are not restored — both are re-established on
@@ -179,7 +180,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         LastPlayed.init(this)
         BoundedContextPersistence.init(this)
         com.music.bitchord.data.scrobbling.ScrobbleRetry.install(this)
-        com.music.bitchord.data.scrobbling.ScrobbleRetry.flushAsync()
+        runCatching { com.music.bitchord.data.scrobbling.ScrobbleRetry.flushAsync() }
         com.music.bitchord.playback.PartyPersonalQueueStash.init(this)
         // Which tracks the listener has reverted to YouTube's own upload. Read
         // by [Song.toMediaItem], so it has to be open before the restart

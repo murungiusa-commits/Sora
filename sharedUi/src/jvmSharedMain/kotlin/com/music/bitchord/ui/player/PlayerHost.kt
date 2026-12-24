@@ -203,6 +203,10 @@ enum class MiniLyricsPlacement {
     BELOW_PHOTO,
     /** One line at the side of the player, in landscape. */
     SIDE,
+    /** One line at the bottom of the player, above the scrubber. */
+    BOTTOM,
+    /** One line at the start of the player, where the green lines pass. */
+    START,
 }
 
 data class MusicVideoQualityUi(
