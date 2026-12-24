@@ -94,3 +94,7 @@
 -dontwarn org.conscrypt.**
 -dontwarn com.android.org.conscrypt.**
 -dontwarn io.github.muntashirakon.adb.**
+
+# ---- Ktor server: hot-reload / zip filesystem uses JDK-only com.sun.nio.file ----
+-dontwarn com.sun.nio.file.**
+-dontwarn io.ktor.server.http.content.ReloadingZipFileSystem
