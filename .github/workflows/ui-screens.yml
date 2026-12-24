@@ -123,7 +123,7 @@ jobs:
       - name: Publish screenshots branch
         if: always()
         run: |
-          if [ ! -d screens ] || [ -z "$(ls -A screens 2>/dev/null)" ]; then
+          if ! ls screens/*.png >/dev/null 2>&1; then
             echo "No screenshots to publish"
             exit 0
           fi
