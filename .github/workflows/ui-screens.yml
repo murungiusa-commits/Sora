@@ -88,6 +88,7 @@ jobs:
 
       - name: Capture UI screens
         timeout-minutes: 15
+        continue-on-error: true
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           set -x
@@ -97,7 +98,8 @@ jobs:
           adb shell pm list packages | grep -i kisetsu || true
           adb shell settings put global window_animation_scale 0 || true
           adb shell am start -W -n com.kisetsu.pro.dev/com.music.bitchord.MainActivity || true
-          sleep 20
+          sleep 25
+          adb logcat -d > screens/logcat-launch.txt || true
           adb shell dumpsys activity activities | grep -i kisetsu | head -5 || true
           python3 .github/ui_shots.py || true
           adb logcat -d > screens/logcat.txt || true
