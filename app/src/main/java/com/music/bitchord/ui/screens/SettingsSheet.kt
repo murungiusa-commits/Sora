@@ -283,6 +283,11 @@ fun SettingsScreen(
     val signatureApiEnabled by AppSettings.signatureApiEnabled.collectAsStateWithLifecycle()
     val signatureApiUrl by AppSettings.signatureApiUrl.collectAsStateWithLifecycle()
     val fullBleedArtwork by AppSettings.fullBleedArtwork.collectAsStateWithLifecycle()
+    val fullScreenVideo by AppSettings.fullScreenVideo.collectAsStateWithLifecycle()
+    val fullScreenVideoCrop by AppSettings.fullScreenVideoCrop.collectAsStateWithLifecycle()
+    val fullScreenVideoHeavyFeatures by AppSettings.fullScreenVideoHeavyFeatures.collectAsStateWithLifecycle()
+    val fullScreenVideoControlsAutoHide by AppSettings.fullScreenVideoControlsAutoHide.collectAsStateWithLifecycle()
+    val showMusicVideoPicture by AppSettings.showMusicVideoPicture.collectAsStateWithLifecycle()
     val fullBleedDetailArtwork by AppSettings.fullBleedDetailArtwork.collectAsStateWithLifecycle()
     val showTotalDuration by AppSettings.showTotalDuration.collectAsStateWithLifecycle()
     val playerTheme by AppSettings.playerTheme.collectAsStateWithLifecycle()
@@ -1467,6 +1472,83 @@ fun SettingsScreen(
                         onClick = { AppSettings.setFullBleedArtwork(!fullBleedArtwork) },
                     )
                 }
+            }
+            // Full-screen video takeover: fills the player screen like artwork.
+            val fullScreenVideoTitle = stringResource(R.string.full_screen_video)
+            row(fullScreenVideoTitle, "video", "artwork", "player") {
+                SettingsRow(
+                    icon = SfIcons.Fullscreen,
+                    title = fullScreenVideoTitle,
+                    subtitle = stringResource(R.string.full_screen_video_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = fullScreenVideo,
+                            onCheckedChange = AppSettings::setFullScreenVideo,
+                        )
+                    },
+                    onClick = { AppSettings.setFullScreenVideo(!fullScreenVideo) },
+                )
+            }
+            if (fullScreenVideo) {
+                val cropTitle = stringResource(R.string.full_screen_video_crop)
+                row(cropTitle, "video", "crop", "letterbox") {
+                    SettingsRow(
+                        icon = SfIcons.Fullscreen,
+                        title = cropTitle,
+                        subtitle = stringResource(R.string.full_screen_video_letterbox),
+                        trailing = {
+                            IosSwitch(
+                                checked = fullScreenVideoCrop,
+                                onCheckedChange = AppSettings::setFullScreenVideoCrop,
+                            )
+                        },
+                        onClick = { AppSettings.setFullScreenVideoCrop(!fullScreenVideoCrop) },
+                    )
+                }
+                val heavyTitle = stringResource(R.string.full_screen_video_heavy_features)
+                row(heavyTitle, "video", "lyrics", "canvas", "blur") {
+                    SettingsRow(
+                        icon = SfIcons.Fullscreen,
+                        title = heavyTitle,
+                        subtitle = stringResource(R.string.full_screen_video_heavy_features_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = fullScreenVideoHeavyFeatures,
+                                onCheckedChange = AppSettings::setFullScreenVideoHeavyFeatures,
+                            )
+                        },
+                        onClick = { AppSettings.setFullScreenVideoHeavyFeatures(!fullScreenVideoHeavyFeatures) },
+                    )
+                }
+                val autoHideTitle = stringResource(R.string.full_screen_video_controls_auto_hide)
+                row(autoHideTitle, "video", "controls") {
+                    SettingsRow(
+                        icon = SfIcons.Fullscreen,
+                        title = autoHideTitle,
+                        trailing = {
+                            IosSwitch(
+                                checked = fullScreenVideoControlsAutoHide,
+                                onCheckedChange = AppSettings::setFullScreenVideoControlsAutoHide,
+                            )
+                        },
+                        onClick = { AppSettings.setFullScreenVideoControlsAutoHide(!fullScreenVideoControlsAutoHide) },
+                    )
+                }
+            }
+            val showMusicVideoTitle = stringResource(R.string.show_music_video_picture)
+            row(showMusicVideoTitle, "video", "music", "picture") {
+                SettingsRow(
+                    icon = SfIcons.Fullscreen,
+                    title = showMusicVideoTitle,
+                    subtitle = stringResource(R.string.show_music_video_picture_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = showMusicVideoPicture,
+                            onCheckedChange = AppSettings::setShowMusicVideoPicture,
+                        )
+                    },
+                    onClick = { AppSettings.setShowMusicVideoPicture(!showMusicVideoPicture) },
+                )
             }
             // Listed at every width: the page itself keeps the framed sleeve
             // wherever a square the window's width wouldn't fit — see

@@ -81,6 +81,10 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val audioQualityWifi get() = AppSettings.audioQualityWifi
         override val canvasOverCellular get() = AppSettings.canvasOverCellular
         override val fullBleedArtwork get() = AppSettings.fullBleedArtwork
+        override val fullScreenVideo get() = AppSettings.fullScreenVideo
+        override val fullScreenVideoCrop get() = AppSettings.fullScreenVideoCrop
+        override val fullScreenVideoHeavyFeatures get() = AppSettings.fullScreenVideoHeavyFeatures
+        override val fullScreenVideoControlsAutoHide get() = AppSettings.fullScreenVideoControlsAutoHide
         override val showTotalDuration get() = AppSettings.showTotalDuration
         override val hideSongStatus get() = AppSettings.hideSongStatus
         override val hideLyricsPreview get() = AppSettings.hideLyricsPreview
@@ -168,13 +172,13 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     @Composable
     override fun CanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) = AndroidCanvasVideo(spec, modifier)
 
-    // Music videos are gone from the app. Canvas/animated artwork is separate.
-    override val musicVideoSupported: Boolean get() = false
+    override val musicVideoSupported: Boolean get() = AppSettings.showMusicVideoPicture.value
 
     @Composable
-    override fun MusicVideo(videoId: String, fit: Boolean, onRenderedChanged: (Boolean) -> Unit, modifier: Modifier) = Unit
+    override fun MusicVideo(videoId: String, fit: Boolean, onRenderedChanged: (Boolean) -> Unit, modifier: Modifier) =
+        AndroidMusicVideo(videoId, fit, onRenderedChanged, modifier)
 
-    override fun showsMusicVideoPicture(videoId: String): Boolean = false
+    override fun showsMusicVideoPicture(videoId: String): Boolean = true
 
     override val musicVideoAspect: StateFlow<Float> get() = MusicVideoEngine.aspect
 

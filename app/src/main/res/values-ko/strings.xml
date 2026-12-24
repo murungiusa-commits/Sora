@@ -1569,4 +1569,13 @@
 <string name="connect_addon_already">%1$s is already here</string>
 <string name="connect_addon_failed">Couldn\'t add %1$s</string>
 <string name="connect_footer">Works on the same Wi-Fi or Ethernet network, on this phone\'s hotspot, and over USB tethering. A paired PC reconnects by itself, even after a restart or an IP address change.</string>
+    <string name="full_screen_video">Full-screen video</string>
+    <string name="full_screen_video_subtitle">Lets a music video or canvas fill the whole player screen</string>
+    <string name="full_screen_video_crop">Crop to fill</string>
+    <string name="full_screen_video_letterbox">Letterbox</string>
+    <string name="full_screen_video_heavy_features">Keep lyrics, canvas and blur</string>
+    <string name="full_screen_video_heavy_features_subtitle">For high-end phones. Off saves battery and lag.</string>
+    <string name="full_screen_video_controls_auto_hide">Auto-hide controls</string>
+    <string name="show_music_video_picture">Show music videos</string>
+    <string name="show_music_video_picture_subtitle">Play a track\'s music video as its cover art</string>
 </resources>

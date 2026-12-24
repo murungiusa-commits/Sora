@@ -755,6 +755,36 @@ object AppSettings {
     val fullBleedArtwork = MutableStateFlow(false)
 
     /**
+     * When a music video or Spotify Canvas is playing, let it fill the entire
+     * player screen like full-bleed artwork instead of a small bordered box.
+     * Off by default.
+     */
+    val fullScreenVideo = MutableStateFlow(false)
+
+    /**
+     * How a full-screen video is fitted: true crops to fill (like artwork),
+     * false letterboxes to keep the whole frame. Changeable in settings.
+     */
+    val fullScreenVideoCrop = MutableStateFlow(true)
+
+    /**
+     * Keep heavy features (mini-lyrics, canvas, mesh blur, karaoke) in
+     * full-screen video mode. Off by default for performance on low-end phones.
+     */
+    val fullScreenVideoHeavyFeatures = MutableStateFlow(false)
+
+    /**
+     * Fade the player controls out in full-screen video mode (like the existing
+     * fullscreen player). Default false: controls stay visible.
+     */
+    val fullScreenVideoControlsAutoHide = MutableStateFlow(false)
+
+    /**
+     * Re-enable music-video pictures in the player. Default true.
+     */
+    val showMusicVideoPicture = MutableStateFlow(true)
+
+    /**
      * The album and playlist page's answer to [fullBleedArtwork]: the sleeve
      * runs edge to edge off the top of the screen and dissolves into the page
      * colour, instead of sitting framed in the middle. Everything under it —
@@ -1376,6 +1406,11 @@ object AppSettings {
                 .apply()
         }
         fullBleedArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_ARTWORK, false)
+        fullScreenVideo.value = prefs.getBoolean(KEY_FULL_SCREEN_VIDEO, false)
+        fullScreenVideoCrop.value = prefs.getBoolean(KEY_FULL_SCREEN_VIDEO_CROP, true)
+        fullScreenVideoHeavyFeatures.value = prefs.getBoolean(KEY_FULL_SCREEN_VIDEO_HEAVY_FEATURES, false)
+        fullScreenVideoControlsAutoHide.value = prefs.getBoolean(KEY_FULL_SCREEN_VIDEO_CONTROLS_AUTO_HIDE, false)
+        showMusicVideoPicture.value = prefs.getBoolean(KEY_SHOW_MUSIC_VIDEO_PICTURE, true)
         // Full-screen playlist artwork is the default. One-time upgrade so
         // installs that predate it don't stay on the old flat cover.
         if (!prefs.contains("full_bleed_detail_default_v2")) {
@@ -2354,6 +2389,31 @@ object AppSettings {
         editor.apply()
     }
 
+    fun setFullScreenVideo(value: Boolean) {
+        fullScreenVideo.value = value
+        prefs.edit().putBoolean(KEY_FULL_SCREEN_VIDEO, value).apply()
+    }
+
+    fun setFullScreenVideoCrop(value: Boolean) {
+        fullScreenVideoCrop.value = value
+        prefs.edit().putBoolean(KEY_FULL_SCREEN_VIDEO_CROP, value).apply()
+    }
+
+    fun setFullScreenVideoHeavyFeatures(value: Boolean) {
+        fullScreenVideoHeavyFeatures.value = value
+        prefs.edit().putBoolean(KEY_FULL_SCREEN_VIDEO_HEAVY_FEATURES, value).apply()
+    }
+
+    fun setFullScreenVideoControlsAutoHide(value: Boolean) {
+        fullScreenVideoControlsAutoHide.value = value
+        prefs.edit().putBoolean(KEY_FULL_SCREEN_VIDEO_CONTROLS_AUTO_HIDE, value).apply()
+    }
+
+    fun setShowMusicVideoPicture(value: Boolean) {
+        showMusicVideoPicture.value = value
+        prefs.edit().putBoolean(KEY_SHOW_MUSIC_VIDEO_PICTURE, value).apply()
+    }
+
     fun setFullBleedDetailArtwork(value: Boolean) {
         fullBleedDetailArtwork.value = value
         prefs.edit().putBoolean(KEY_FULL_BLEED_DETAIL_ARTWORK, value).apply()
@@ -3081,6 +3141,11 @@ object AppSettings {
     private const val KEY_SIGNATURE_API_ENABLED = "signature_api_enabled"
     private const val KEY_SIGNATURE_API_URL = "signature_api_url"
     private const val KEY_FULL_BLEED_ARTWORK = "full_bleed_artwork"
+    private const val KEY_FULL_SCREEN_VIDEO = "full_screen_video"
+    private const val KEY_FULL_SCREEN_VIDEO_CROP = "full_screen_video_crop"
+    private const val KEY_FULL_SCREEN_VIDEO_HEAVY_FEATURES = "full_screen_video_heavy_features"
+    private const val KEY_FULL_SCREEN_VIDEO_CONTROLS_AUTO_HIDE = "full_screen_video_controls_auto_hide"
+    private const val KEY_SHOW_MUSIC_VIDEO_PICTURE = "show_music_video_picture"
     private const val KEY_FULL_BLEED_DETAIL_ARTWORK = "full_bleed_detail_artwork"
     private const val KEY_SHOW_TOTAL_DURATION = "show_total_duration"
     private const val KEY_PLAYER_THEME = "player_theme"

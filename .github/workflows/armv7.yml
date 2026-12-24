@@ -43,22 +43,15 @@ jobs:
           echo "LASTFM_SECRET=${{ secrets.LASTFM_SECRET }}" >> local.properties
           echo "LISTEN_TOGETHER_SERVER=${{ secrets.LISTEN_TOGETHER_SERVER }}" >> local.properties
 
-      # Release keystore from repository secrets. If the secrets are absent the
-      # build still runs and the step below signs with a debug key instead.
+      # Release keystore committed to the repo (password sora(1982), alias sora).
       - name: Write release keystore
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > release.jks
+          if [ -f release.jks ]; then
             {
               echo "storeFile=release.jks"
-              echo "storePassword=$KEYSTORE_PASSWORD"
-              echo "keyAlias=$KEY_ALIAS"
-              echo "keyPassword=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+              echo "storePassword=sora(1982)"
+              echo "keyAlias=sora"
+              echo "keyPassword=sora(1982)"
             } > keystore.properties
             echo "SIGNED=release" >> "$GITHUB_ENV"
           else
@@ -128,7 +121,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.2.110"
+          TAG="v1.2.111"
           APK=$(ls app/build/outputs/apk/prod/release/*armeabi-v7a*.apk | head -1)
           cp "$APK" "$RUNNER_TEMP/sora-armv7-$TAG.apk"
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
@@ -138,7 +131,7 @@ jobs:
               --repo "${{ github.repository }}" \
               --target "${{ github.sha }}" \
               --title "Sora $TAG (armeabi-v7a)" \
-              --notes "Sora with Barr-Music features: loudness normalization for local and downloaded songs, default music-video quality, in-place portrait fullscreen video, one-line lyric mode, Sound Shaping, Spatial Audio modes, Extras hub, music recognition, home layout editor, AI music filter, M3U playlist export, weekly automatic backup."
+              --notes "What's new in v1.2.111: full-screen video takeover (music videos and Spotify Canvas fill the player screen like artwork, controls stay visible, crop-to-fill or letterbox toggle in settings, heavy-features toggle for low-end phones), music videos re-enabled with pause sync, crop/letterbox display option changeable in settings. Plus all previous Barr-Music features: loudness normalization, Sound Shaping, Spatial Audio, Extras hub, music recognition, home layout editor, AI music filter, M3U export, weekly backup."
           fi
 
       # Tests run after the APK is built and uploaded, so a known failing test

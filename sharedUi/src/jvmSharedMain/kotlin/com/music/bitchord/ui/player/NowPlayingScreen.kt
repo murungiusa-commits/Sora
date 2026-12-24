@@ -1034,7 +1034,9 @@ fun NowPlayingScreen(
 
     val syncedLyricsEnabled by PlayerSettings.syncedLyrics.collectAsStateWithLifecycle()
     val hideLyricsPreview by PlayerSettings.hideLyricsPreview.collectAsStateWithLifecycle()
-    val miniLyricsPlacement by PlayerSettings.miniLyricsPlacement.collectAsStateWithLifecycle()
+    val fullScreenVideo by PlayerSettings.fullScreenVideo.collectAsStateWithLifecycle()
+    val fullScreenVideoHeavyFeatures by PlayerSettings.fullScreenVideoHeavyFeatures.collectAsStateWithLifecycle()
+    val rawMiniLyricsPlacement by PlayerSettings.miniLyricsPlacement.collectAsStateWithLifecycle()
     val lyricsOffsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
     // A lambda, not a value: read by the lyric strip and panel in scopes of
     // their own, so a tick recomposes them and not the player around them.
@@ -1060,11 +1062,14 @@ fun NowPlayingScreen(
     // A music video plays its own picture where the sleeve is — see
     // [MusicVideoSurface] — and takes the place of any animated cover.
     val videoMode = showsMusicVideo(song)
+    val miniLyricsPlacement = if (fullScreenVideo && !fullScreenVideoHeavyFeatures && videoMode) MiniLyricsPlacement.OFF else rawMiniLyricsPlacement
     // Square video thumbnails: the picture takes the sleeve's own slot, cropped
     // to it, in place of the full-width box at the video's shape.
     val squareVideo = videoMode && VideoThumbnails.square
     val fullCanvasWindow = playerFillsWindow(windowWidth)
     val fullBleedArt by PlayerSettings.fullBleedArtwork.collectAsStateWithLifecycle()
+    val fullScreenVideoCrop by PlayerSettings.fullScreenVideoCrop.collectAsStateWithLifecycle()
+    val fullScreenVideoControlsAutoHide by PlayerSettings.fullScreenVideoControlsAutoHide.collectAsStateWithLifecycle()
     val sessionCanvas = rememberCanvasArtwork(song)?.takeUnless { videoMode }
         ?.nowPlayingRendition(fullCanvasWindow)
     val coverEntry = remember(song.videoId, song.queueEntryId, queue, queueIndex) {
@@ -1118,8 +1123,17 @@ fun NowPlayingScreen(
     // the screen where it stands, without forcing a rotation. Turning the phone
     // sideways still lands on the landscape full-screen player as before.
     var inPlaceFullscreen by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(fullscreenInPlace, videoMode, sideways) {
-        if (!videoMode || (sideways && !fullscreenInPlace)) inPlaceFullscreen = false
+    LaunchedEffect(fullscreenInPlace, videoMode, sideways, fullScreenVideo) {
+        if (!videoMode) {
+            inPlaceFullscreen = false
+            return@LaunchedEffect
+        }
+        if (sideways && !fullscreenInPlace) {
+            inPlaceFullscreen = false
+            return@LaunchedEffect
+        }
+        // Full-screen video takeover: fill the screen like artwork.
+        if (fullScreenVideo && !sideways) inPlaceFullscreen = true
     }
     val videoFullscreen = videoMode && if (fullscreenInPlace) inPlaceFullscreen else (sideways || inPlaceFullscreen)
     val enterFullscreen = {
@@ -1667,7 +1681,8 @@ fun NowPlayingScreen(
     // clip running the full screen. CanvasArtworkPlayer masks itself on every
     // API level now, and both layers answer to this.
     val spotifyCanvasOnPhone = canvas?.source == CanvasSource.SPOTIFY &&
-        playerFillsWindow(windowWidth)
+        playerFillsWindow(windowWidth) &&
+        !(fullScreenVideo && !fullScreenVideoHeavyFeatures && videoMode)
     // Spotify Canvas is the player background on a phone, independent of the
     // still-art full-bleed preference. Other providers and static artwork keep
     // answering to that preference exactly as before.
@@ -2372,7 +2387,8 @@ fun NowPlayingScreen(
                     onRenderedChanged = { videoRendered = it },
                     onExitFullscreen = exitFullscreen,
                     onOpenQuality = { showVideoQuality = true },
-                    autoHideControls = !inPlaceFullscreen,
+                    autoHideControls = if (fullScreenVideo) fullScreenVideoControlsAutoHide else !inPlaceFullscreen,
+                    fit = if (fullScreenVideo) !fullScreenVideoCrop else true,
                     scrubber = {
                         PlayerScrubber(
                             shown = shown,

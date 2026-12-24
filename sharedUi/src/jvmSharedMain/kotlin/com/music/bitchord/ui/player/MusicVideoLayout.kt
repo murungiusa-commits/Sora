@@ -89,6 +89,8 @@ internal fun FullscreenVideoPlayer(
     modifier: Modifier = Modifier,
     /** Keeps the transport and scrubber on screen instead of fading them out. */
     autoHideControls: Boolean = true,
+    /** Crop to fill (false) or letterbox (true) the video. */
+    fit: Boolean = true,
 ) {
     HideSystemBars(true)
     var controlsShown by remember { mutableStateOf(true) }
@@ -114,7 +116,7 @@ internal fun FullscreenVideoPlayer(
         if (!rendered) VideoLoadingBackdrop(Modifier.fillMaxSize())
         MusicVideoSurface(
             videoId = song.videoId,
-            fit = true,
+            fit = fit,
             onRenderedChanged = onRenderedChanged,
             modifier = Modifier.fillMaxSize(),
         )
