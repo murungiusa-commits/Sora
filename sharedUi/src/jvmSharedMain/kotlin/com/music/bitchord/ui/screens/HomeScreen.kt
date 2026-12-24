@@ -209,6 +209,9 @@ fun HomeScreen(
             }
             if (onTopPickClick != null && homeLayout.isVisible(HomeLayout.TOP_PICKS)) {
                 when {
+                    // Rendered again in the arranged feed below, so skip it here
+                    // while the main shelf list is on screen to avoid a duplicate key.
+                    state is UiState.Success -> { }
                     !topPicks.isNullOrEmpty() -> item(key = "top-picks") {
                         TopPicksShelf(
                             picks = topPicks,
@@ -259,13 +262,17 @@ fun HomeScreen(
                     arrangedRows.forEachIndexed { rowIndex, pref ->
                         when {
                             pref.key == HomeLayout.TOP_PICKS && onTopPickClick != null -> {
-                                item(key = "top-picks") {
-                                    TopPicksShelf(
-                                        picks = topPicks.orEmpty(),
-                                        listenerName = listenerName,
-                                        onClick = onTopPickClick,
-                                        onLongPress = onTopPickLongPress,
-                                    )
+                                if (topPicks == null && topPicksLoading) {
+                                    topPicksSkeleton()
+                                } else {
+                                    item(key = "top-picks") {
+                                        TopPicksShelf(
+                                            picks = topPicks.orEmpty(),
+                                            listenerName = listenerName,
+                                            onClick = onTopPickClick,
+                                            onLongPress = onTopPickLongPress,
+                                        )
+                                    }
                                 }
                             }
                             pref.key == HomeLayout.FIND_YOUR_MOOD && onMoodClick != null -> {
