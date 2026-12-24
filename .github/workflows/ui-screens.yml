@@ -97,12 +97,18 @@ jobs:
           adb install -r -t "$APK" || echo "INSTALL FAILED"
           adb shell pm list packages | grep -i kisetsu || true
           adb shell settings put global window_animation_scale 0 || true
+          adb logcat -c || true
+          adb logcat -b all -v threadtime > screens/logcat.txt 2>&1 &
+          LOGCAT_PID=$!
           adb shell am start -W -n com.kisetsu.pro.dev/com.music.bitchord.MainActivity || true
-          sleep 25
-          adb logcat -d > screens/logcat-launch.txt || true
+          sleep 30
           adb shell dumpsys activity activities | grep -i kisetsu | head -5 || true
           python3 .github/ui_shots.py || true
-          adb logcat -d > screens/logcat.txt || true
+          sleep 10
+          kill $LOGCAT_PID 2>/dev/null || true
+          wait $LOGCAT_PID 2>/dev/null || true
+          echo "--- logcat size ---"
+          wc -l screens/logcat.txt || true
           timeout 10 adb emu kill || true
           ls -la screens
 
