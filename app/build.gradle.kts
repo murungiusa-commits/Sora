@@ -586,3 +586,7 @@ if (providers.gradleProperty("kisetsu.bundleWear").orNull != "false" && findProj
         variant.sources.assets?.addGeneratedSourceDirectory(bundle, BundleWearApk::outputDir)
     }
 }
+
+composeCompiler {
+    includeSourceInformation.set(false)
+}
