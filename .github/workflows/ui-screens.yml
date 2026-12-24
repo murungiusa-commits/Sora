@@ -6,8 +6,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ui-screens-${{ github.ref }}
-  cancel-in-progress: true
+  group: ui-screens-run-${{ github.run_id }}
 
 jobs:
   screenshots:
