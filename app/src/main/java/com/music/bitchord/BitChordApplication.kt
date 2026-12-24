@@ -157,7 +157,9 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // megabytes into app storage and probing the length must not hold up
         // the first frame, and the artist/album lookups may go to the network.
         CoroutineScope(Dispatchers.IO).launch {
-            com.music.bitchord.data.personal.PersonalSongsStore.seedBundled(this@BitChordApplication)
+            runCatching {
+                com.music.bitchord.data.personal.PersonalSongsStore.seedBundled(this@BitChordApplication)
+            }
         }
         // After AppSettings: fetches Automix's models as soon as Automix is on,
         // rather than waiting for the first song it would mix.
@@ -172,7 +174,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // mid-session is something the rest of the party never sees. The socket
         // and the clock offset are not restored — both are re-established on
         // the next connect, which is the only way to be sure they are current.
-        ListenTogether.init(this)
+        runCatching { ListenTogether.init(this) }
         SearchHistory.init(this)
         LastPlayed.init(this)
         BoundedContextPersistence.init(this)

@@ -158,7 +158,10 @@ object ScrobbleRetry {
 
     /** Starts a delivery pass without blocking the caller. */
     fun flushAsync() {
-        scope.launch { flush() }
+        scope.launch {
+            runCatching { flush() }
+                .onFailure { Log.w(TAG, "scrobble flush failed: ${it.message}", it) }
+        }
     }
 
     /**

@@ -4,7 +4,7 @@
  * upstream attribution. This file is the integration glue, adapted from
  * EchoMusicApp/Echo-Music's GlassEffectConfig/Modifier.liquidGlass
  * (GPL-3.0), cut down from Echo's full per-component/vibrancy-slider config
- * to the single on/off switch BitChord exposes in Settings. It is used by the
+ * to the single on/off switch BarrMusic exposes in Settings. It is used by the
  * floating nav bar and, while enabled, the app-wide floating top controls.
  */
 package com.music.bitchord.ui.components
@@ -61,11 +61,11 @@ fun isGlassSupported(sdkInt: Int = Build.VERSION.SDK_INT): Boolean = sdkInt >= B
 
 /** Apple-matched defaults (Echo's GlassEffectConfig()), fixed rather than user sliders. */
 private const val VIBRANCY = 1f
-private const val BLUR_RADIUS_DP = 4f
-private const val LENS_HEIGHT = 0.3f
-private const val LENS_AMOUNT = 0.35f
+private const val BLUR_RADIUS_DP = 8f
+private const val LENS_HEIGHT = 0.5f
+private const val LENS_AMOUNT = 0.5f
 private const val LENS_MAX_DP = 48f
-private const val SURFACE_OPACITY = 0.10f
+private const val SURFACE_OPACITY = 0.22f
 
 /**
  * Resolution fraction the glass surface records and processes its backdrop at.
@@ -98,7 +98,7 @@ private const val FROST_RESOLUTION_SCALE = 0.25f
  * its edge from [Highlight], and this is that edge for everything that does not.
  */
 internal val GLASS_EDGE_WIDTH = 0.5.dp
-internal val GLASS_EDGE_COLOR = Color.White.copy(alpha = 0.10f)
+internal val GLASS_EDGE_COLOR = Color.White.copy(alpha = 0.14f)
 
 /**
  * Icon and label colour for content sitting on a glass surface.
@@ -145,6 +145,7 @@ fun Modifier.lightweightLiquidGlass(
     fallbackColor: Color,
 ): Modifier {
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
+    val glassOpacity by AppSettings.liquidGlassOpacity.collectAsStateWithLifecycle()
     val glassTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
         Color(0xFFFAFAFA)
     } else {
@@ -154,14 +155,14 @@ fun Modifier.lightweightLiquidGlass(
 
     return clip(shape)
         .background(
-            color = if (useGlass) glassTint.copy(alpha = SURFACE_OPACITY) else fallbackColor,
+            color = if (useGlass) glassTint.copy(alpha = glassOpacity) else fallbackColor,
             shape = shape,
         )
         .then(
             if (useGlass) {
                 HighlightElement(
                     shapeProvider = shapeProvider,
-                    highlight = { Highlight.Default },
+                    highlight = { Highlight(width = 0.6f.dp, blurRadius = 0.22f.dp, alpha = 0.85f) },
                 )
             } else {
                 Modifier
@@ -186,7 +187,7 @@ fun Modifier.liquidGlassRim(shape: CornerBasedShape): Modifier {
     return then(
         HighlightElement(
             shapeProvider = shapeProvider,
-            highlight = { Highlight.Default },
+            highlight = { Highlight(width = 0.6f.dp, blurRadius = 0.22f.dp, alpha = 0.85f) },
         ),
     )
 }
@@ -223,18 +224,22 @@ fun Modifier.liquidGlass(
         return background(MaterialTheme.colorScheme.surface, shape)
             .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
     }
-    val glassFrost by AppSettings.glassFrost.collectAsStateWithLifecycle()
+    val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
+    val glassOpacity by AppSettings.liquidGlassOpacity.collectAsStateWithLifecycle()
     val backdrop = LocalAppBackdrop.current
     val exportedBackdrop = LocalGlassExport.current
     val density = LocalDensity.current
-    val frost = glassFrost.coerceIn(0f, 1f)
-    val resolutionScale = GLASS_RESOLUTION_SCALE + (FROST_RESOLUTION_SCALE - GLASS_RESOLUTION_SCALE) * frost
-    val blurRadiusDp = BLUR_RADIUS_DP + (FROST_BLUR_RADIUS_DP - BLUR_RADIUS_DP) * frost
+    val resolutionScale = if (glassPerformance) FROST_RESOLUTION_SCALE else GLASS_RESOLUTION_SCALE
+    val blurRadiusDp = if (glassPerformance) FROST_BLUR_RADIUS_DP else BLUR_RADIUS_DP
     val blurPx = with(density) { blurRadiusDp.dp.toPx() } * resolutionScale
-    val lensStrength = 1f - frost
-    val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP).dp.toPx() } * resolutionScale * lensStrength
-    val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP).dp.toPx() } * resolutionScale * lensStrength
-    val surfaceTintColor = surfaceTint ?: Color.White.copy(alpha = SURFACE_OPACITY)
+    val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP).dp.toPx() } * resolutionScale
+    val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP).dp.toPx() } * resolutionScale
+    val themeTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
+        Color(0xFFFAFAFA)
+    } else {
+        Color(0xFF121212)
+    }
+    val surfaceTintColor = surfaceTint ?: themeTint.copy(alpha = glassOpacity)
 
     return drawBackdrop(
         backdrop = backdrop,
@@ -242,16 +247,16 @@ fun Modifier.liquidGlass(
         effects = {
             colorControls(saturation = 1f + 0.5f * VIBRANCY)
             blur(blurPx)
-            if (lensStrength > 0.05f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (!glassPerformance && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 lens(
                     refractionHeight = lensHeightPx,
                     refractionAmount = lensAmountPx,
                     depthEffect = true,
-                    chromaticAberration = false,
+                    chromaticAberration = com.music.bitchord.data.settings.AppSettings.liquidGlassChromaticAberration.value,
                 )
             }
         },
-        highlight = { Highlight.Default },
+        highlight = { Highlight(width = 0.6f.dp, blurRadius = 0.22f.dp, alpha = 0.85f) },
         shadow = { Shadow.Default },
         onDrawSurface = {
             drawRect(color = surfaceTintColor, size = size)
@@ -260,3 +265,4 @@ fun Modifier.liquidGlass(
         backdropScale = resolutionScale,
     )
 }
+

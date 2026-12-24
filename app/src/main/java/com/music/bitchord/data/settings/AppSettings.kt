@@ -658,6 +658,12 @@ object AppSettings {
     /** 0f = more glass, 1f = more frosted. */
     val glassFrost = MutableStateFlow(1f)
 
+    /** How frosted the liquid glass tint is (0.10 = transparent, 0.50 = frosted). */
+    val liquidGlassOpacity = MutableStateFlow(0.22f)
+
+    /** Whether the liquid glass lens refracts chromatic aberration. */
+    val liquidGlassChromaticAberration = MutableStateFlow(true)
+
     /**
      * Blurs what scrolls under the status bar and the top controls, easing out
      * just below them, instead of fading it to the page colour. A Liquid Glass
@@ -1339,6 +1345,8 @@ object AppSettings {
         liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, true)
         glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, true)
         glassFrost.value = prefs.getFloat(KEY_GLASS_FROST, if (glassPerformance.value) 1f else 0f).coerceIn(0f, 1f)
+        liquidGlassChromaticAberration.value = prefs.getBoolean(KEY_LIQUID_GLASS_CHROMATIC_ABERRATION, true)
+        liquidGlassOpacity.value = prefs.getFloat(KEY_LIQUID_GLASS_OPACITY, 0.22f).coerceIn(0.10f, 0.50f)
         progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, true)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
@@ -2130,6 +2138,17 @@ object AppSettings {
         glassFrost.value = v
         glassPerformance.value = v >= 0.5f
         prefs.edit().putFloat(KEY_GLASS_FROST, v).putBoolean(KEY_GLASS_PERFORMANCE, v >= 0.5f).apply()
+    }
+
+    fun setLiquidGlassChromaticAberration(value: Boolean) {
+        liquidGlassChromaticAberration.value = value
+        prefs.edit().putBoolean(KEY_LIQUID_GLASS_CHROMATIC_ABERRATION, value).apply()
+    }
+
+    fun setLiquidGlassOpacity(value: Float) {
+        val clamped = value.coerceIn(0.10f, 0.50f)
+        liquidGlassOpacity.value = clamped
+        prefs.edit().putFloat(KEY_LIQUID_GLASS_OPACITY, clamped).apply()
     }
 
     fun setProgressiveBlur(value: Boolean) {
@@ -3047,6 +3066,8 @@ object AppSettings {
     private const val KEY_LIQUID_GLASS = "liquid_glass"
     private const val KEY_GLASS_PERFORMANCE = "glass_performance"
     private const val KEY_GLASS_FROST = "glass_frost"
+    private const val KEY_LIQUID_GLASS_OPACITY = "liquid_glass_opacity"
+    private const val KEY_LIQUID_GLASS_CHROMATIC_ABERRATION = "liquid_glass_chromatic_aberration"
     private const val KEY_PROGRESSIVE_BLUR = "progressive_blur"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
     private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"
