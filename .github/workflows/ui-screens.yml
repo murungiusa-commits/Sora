@@ -30,7 +30,9 @@ jobs:
             "platforms;android-37.0" \
             "build-tools;37.0.0" \
             "ndk;27.0.12077973" \
-            "cmake;3.22.1"
+            "cmake;3.22.1" \
+            "emulator" \
+            "system-images;android-34;google_apis;x86_64"
           ln -sfn "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37"
 
       - name: Write local.properties
@@ -54,31 +56,45 @@ jobs:
           sed -i 's/include("armeabi-v7a")/include("armeabi-v7a", "x86_64")/' app/build.gradle.kts
           ./gradlew :app:assembleDevDebug -Pkisetsu.bundleWear=false --no-daemon
 
-      - name: Run emulator and capture screens
-        timeout-minutes: 25
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: |
-            set -x
-            mkdir -p screens
-            exec > >(tee screens/emu.log) 2>&1
-            APK=$(ls app/build/outputs/apk/dev/debug/*.apk | head -1)
-            echo "Installing $APK"
-            adb devices
-            adb install -r -t "$APK"
-            adb shell settings put global window_animation_scale 0 || true
-            adb shell am start -W -n com.kisetsu.pro.dev/com.music.bitchord.MainActivity
-            sleep 15
-            adb shell dumpsys activity activities | grep -i kisetsu | head -5 || true
-            python3 .github/ui_shots.py || true
-            adb logcat -d > screens/logcat.txt || true
-            ls -la screens
+      - name: Create AVD and start emulator
+        timeout-minutes: 20
+        run: |
+          mkdir -p screens
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          echo no | avdmanager create avd -n test -k "system-images;android-34;google_apis;x86_64" -d pixel_6 --force
+          ls -l /dev/kvm || true
+          df -h
+          nohup emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -accel on -memory 3072 -cores 2 \
+            > screens/emulator.log 2>&1 &
+          echo $! > /tmp/emu.pid
+          sleep 5
+          adb wait-for-device
+          for i in $(seq 1 120); do
+            boot="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+            echo "boot check $i: '$boot'"
+            if [ "$boot" = "1" ]; then break; fi
+            sleep 5
+          done
+          adb shell getprop sys.boot_completed | tr -d '\r' | grep -q 1
+          adb devices
+
+      - name: Capture UI screens
+        timeout-minutes: 15
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          set -x
+          APK=$(ls app/build/outputs/apk/dev/debug/*.apk | head -1)
+          echo "Installing $APK"
+          adb install -r -t "$APK" || true
+          adb shell settings put global window_animation_scale 0 || true
+          adb shell am start -W -n com.kisetsu.pro.dev/com.music.bitchord.MainActivity || true
+          sleep 20
+          adb shell dumpsys activity activities | grep -i kisetsu | head -5 || true
+          python3 .github/ui_shots.py || true
+          adb logcat -d > screens/logcat.txt || true
+          timeout 10 adb emu kill || true
+          ls -la screens
 
       - name: Emulator log
         if: always()
@@ -86,7 +102,8 @@ jobs:
         timeout-minutes: 2
         run: |
           mkdir -p screens
-          timeout 10 adb devices >> screens/emu.log 2>&1 || true
+          timeout 10 adb devices >> screens/emulator.log 2>&1 || true
+          tail -n 500 screens/emulator.log || true
 
       - name: Upload screenshots artifact
         if: always()
