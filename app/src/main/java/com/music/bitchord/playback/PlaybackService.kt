@@ -8314,7 +8314,13 @@ class PlaybackService : MediaLibraryService() {
         // A file on the device has no YouTube figure; measure it once and
         // cache the result, then the same gain path levels it like a stream.
         runCatching { exoPlayer.currentMediaItem?.toSong() }.getOrNull()?.let { song ->
-            scheduleLocalLoudness(mediaId ?: song.videoId, song.localUri)
+            // Resolve the on-disk file the same way the player does: a track
+            // played from search or a restored queue may have lost its local
+            // URI, but still be downloaded (or uploaded) on disk.
+            val uri = song.localUri
+                ?: com.music.bitchord.data.personal.PersonalSongsStore.songById(song.videoId)?.localUri
+                ?: runCatching<String?> { com.music.bitchord.download.Downloads.verifiedSavedUri(song.videoId) }.getOrNull()
+            scheduleLocalLoudness(mediaId ?: song.videoId, uri)
         }
     }
 
