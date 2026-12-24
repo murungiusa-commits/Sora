@@ -69,7 +69,31 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build armeabi-v7a prod release APK
-        run: ./gradlew :app:assembleProdRelease -Pkisetsu.bundleWear=false --no-daemon
+        id: build
+        run: |
+          set +e
+          ./gradlew :app:assembleProdRelease -Pkisetsu.bundleWear=false --no-daemon > build-output.log 2>&1
+          code=$?
+          {
+            echo "exit=$code"
+            grep -aE "FAILED|What went wrong|e: |error:|Caused by" build-output.log | head -120 || true
+            echo "--- tail ---"
+            tail -c 6000 build-output.log | tr -d '\000'
+          } > build-failures.txt
+          cat build-failures.txt
+          exit $code
+
+      - name: Publish build failure report to ci-logs branch
+        if: failure()
+        run: |
+          git config user.email "sora-ci@users.noreply.github.com"
+          git config user.name "Sora CI"
+          git checkout --orphan ci-logs-tmp
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          cp build-failures.txt /tmp/build-failures.txt
+          git add -f build-failures.txt
+          git commit -q -m "CI build failure report for ${GITHUB_SHA}" || true
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:ci-logs
 
       - name: Sign APK with debug key if unsigned
         run: |
