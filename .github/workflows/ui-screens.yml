@@ -59,9 +59,12 @@ jobs:
       - name: Create AVD and start emulator
         timeout-minutes: 20
         run: |
-          mkdir -p screens
+          mkdir -p screens "$HOME/.android/avd"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           echo no | avdmanager create avd -n test -k "system-images;android-34;google_apis;x86_64" -d pixel_6 --force
+          ls -la "$ANDROID_AVD_HOME" || true
+          emulator -list-avds || true
           ls -l /dev/kvm || true
           df -h
           nohup emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
