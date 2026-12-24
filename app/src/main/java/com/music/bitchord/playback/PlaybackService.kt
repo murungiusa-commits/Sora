@@ -8685,7 +8685,13 @@ class PlaybackService : MediaLibraryService() {
         if (!lbEnabled || lbToken.isBlank()) return
         val endMs = System.currentTimeMillis()
         scope.launch {
-            ListenBrainzManager.submitFinished(lbToken, song, startMs, endMs, durationMs, AppSettings.listenBrainzPrimaryArtistOnly.value)
+            com.music.bitchord.data.scrobbling.ScrobbleRetry.submitListenBrainz(
+                song = song,
+                startMs = startMs,
+                endMs = endMs,
+                durationMs = durationMs,
+                primaryArtistOnly = AppSettings.listenBrainzPrimaryArtistOnly.value,
+            )
         }
     }
 
@@ -8781,9 +8787,12 @@ class PlaybackService : MediaLibraryService() {
                 val lastStart = listenBrainzStartMs
                 val lastDuration = player?.duration?.takeIf { it > 0 }
                 CoroutineScope(Dispatchers.IO).launch {
-                    ListenBrainzManager.submitFinished(
-                        lbToken, lastSong, lastStart, System.currentTimeMillis(), lastDuration,
-                        AppSettings.listenBrainzPrimaryArtistOnly.value,
+                    com.music.bitchord.data.scrobbling.ScrobbleRetry.submitListenBrainz(
+                        song = lastSong,
+                        startMs = lastStart,
+                        endMs = System.currentTimeMillis(),
+                        durationMs = lastDuration,
+                        primaryArtistOnly = AppSettings.listenBrainzPrimaryArtistOnly.value,
                     )
                 }
             }
