@@ -36,6 +36,7 @@ import com.metrolist.innertubex.extraction.StreamResolveException
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.innertube.InnerTubeXResolver
+import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.ChunkedDataSource
@@ -54,6 +55,10 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.async
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -148,6 +153,11 @@ object MusicVideoEngine {
         scope.launch {
             AppSettings.preferMusicOnly.drop(1).collect { refresh() }
         }
+        scope.launch {
+            // A held video that found no audio version settles as itself
+            // without a media item change, so its picture is asked for here.
+            MusicOnlyPlayback.pictureChanges.drop(1).collect { refresh() }
+        }
         // A new default in Settings reloads the playing picture at once, unless
         // the quality box holds an override for this video.
         scope.launch {
@@ -155,7 +165,7 @@ object MusicVideoEngine {
                 if (_quality.value.held != null) return@collect
                 val id = loadedId ?: return@collect
                 streams.remove(id)
-                stepDown.remove(id)
+                steppedDown.remove(id)
                 load(id)
             }
         }
@@ -181,8 +191,8 @@ object MusicVideoEngine {
     /** What the loaded stream was asked for, so a failed high one can step down once. */
     private var loadedCap = 0
 
-    /** Videos whose held height wouldn't decode here, played at [AUTO_HEIGHT] instead. */
-    private val stepDown = HashSet<String>()
+    /** Upper height a video fell back to after its decoder could not play a taller one. */
+    private val steppedDown = HashMap<String, Int>()
 
     private val _playing = MutableStateFlow(false)
 
@@ -214,7 +224,8 @@ object MusicVideoEngine {
 
     private val playerListener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
-            markRendered()
+            _frameOn.value = top()
+            _shownVideoId.value = loadedId
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -222,21 +233,14 @@ object MusicVideoEngine {
             if (width > 0f && videoSize.height > 0) {
                 _aspect.value = width / videoSize.height
                 _quality.value = _quality.value.copy(activeHeight = videoSize.height)
-                // The decoder is configured: let the surface fade in now rather
-                // than waiting for a first-frame callback that may not repeat
-                // when a surface was remounted after the player already rendered.
-                markRendered()
             }
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
-            if (playbackState == Player.STATE_READY) {
-                markRendered()
-                if (seekStartedAt > 0L) {
-                    val took = System.currentTimeMillis() - seekStartedAt
-                    seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 1_500L)
-                    seekStartedAt = 0L
-                }
+            if (playbackState == Player.STATE_READY && seekStartedAt > 0L) {
+                val took = System.currentTimeMillis() - seekStartedAt
+                seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 1_500L)
+                seekStartedAt = 0L
             }
         }
 
@@ -256,9 +260,14 @@ object MusicVideoEngine {
                     return
                 }
             }
-            // Above 1080p YouTube serves VP9 and AV1, which not every phone
-            // decodes: one more try on the H.264 ladder before giving up.
-            if (loadedCap > AUTO_HEIGHT && stepDown.add(id)) {
+            // A decoder failure — a codec this phone can't play, or a height it
+            // can't decode — falls down the ladder before giving up, so a video
+            // isn't reduced to audio only because 1080p was too much for it.
+            val nextCap = HEIGHT_LADDER.firstOrNull { it < loadedCap }
+            if (nextCap != null) {
+                TrackLog.w(TAG, "video: retrying at ${nextCap}p after ${loadedCap}p failed", about = id)
+                steppedDown[id] = nextCap
+                streams.remove(id)
                 load(id)
                 return
             }
@@ -330,14 +339,6 @@ object MusicVideoEngine {
         }
         .also { player = it }
 
-    /** Marks the front surface as showing [loadedId], once the player has a picture. */
-    private fun markRendered() {
-        val surface = top() ?: return
-        if (loadedId == null) return
-        if (_frameOn.value !== surface) _frameOn.value = surface
-        if (_shownVideoId.value != loadedId) _shownVideoId.value = loadedId
-    }
-
     /** A paused decoder handed a new surface draws nothing until asked to. */
     private fun repaint() {
         val exo = player ?: return
@@ -381,20 +382,21 @@ object MusicVideoEngine {
         _quality.value = _quality.value.copy(held = height)
         val id = loadedId ?: return
         streams.remove(id)
-        stepDown.remove(id)
+        steppedDown.remove(id)
         load(id)
     }
 
     /**
      * The height asked for: the player's own hold, else the default from
-     * Settings, else what Auto opens at for this connection.
+     * Settings, else what Auto opens at for this connection — capped by any
+     * decode fallback this video already needed.
      */
     private fun capFor(videoId: String): Int {
         val metered = AppSettings.meteredConnection.value == true
         val auto = if (metered) METERED_HEIGHT else AUTO_HEIGHT
-        val picked = _quality.value.held ?: AppSettings.videoDefaultQuality.value.capHeight
-        if (picked <= 0) return if (videoId in stepDown) minOf(auto, AUTO_HEIGHT) else auto
-        return if (videoId in stepDown) minOf(picked, AUTO_HEIGHT) else picked
+        val requested = _quality.value.held ?: AppSettings.videoDefaultQuality.value.capHeight
+        val base = if (requested <= 0) auto else requested
+        return steppedDown[videoId]?.let { minOf(base, it) } ?: base
     }
 
     /** A refusal from googlevideo itself, as opposed to a decoder or network failure. */
@@ -410,7 +412,105 @@ object MusicVideoEngine {
      * way from the start next time.
      */
     private suspend fun resolve(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
-        val skip = refused[videoId].orEmpty().toSet()
+        val refusedHere = refused[videoId].orEmpty()
+        return try {
+            withVisionOsFallback(videoId, cap, refusedHere - StreamResolver.NEWPIPE_VIDEO_PROFILE)
+        } catch (e: StreamResolveException) {
+            // Every client InnerTubeX may take a picture from was turned away.
+            // NewPipe asks with clients of its own; a video with no picture at
+            // all (NO_MUSIC_VIDEO), or one NewPipe's link was already refused
+            // for, keeps InnerTubeX's answer.
+            if (e.reason !in NEWPIPE_REASONS || StreamResolver.NEWPIPE_VIDEO_PROFILE in refusedHere) throw e
+            TrackLog.w(TAG, "video: InnerTubeX found no picture (${e.reason}); asking NewPipe", about = videoId)
+            val fallback = try {
+                StreamResolver.newPipeVideo(videoId, cap)
+            } catch (c: CancellationException) {
+                throw c
+            } catch (n: Exception) {
+                TrackLog.w(TAG, "video: NewPipe found none either: ${n.javaClass.simpleName}: ${n.message}", about = videoId)
+                null
+            }
+            fallback ?: throw e
+        }
+    }
+
+    /**
+     * InnerTubeX's usual ask for the picture, with the visionOS client
+     * ([InnerTubeXResolver.VISIONOS_CLIENT]) as its fallback.
+     *
+     * A fallback that waits for the usual ask to give up starts late: when
+     * every video client is refused, InnerTubeX tries them signed in, then
+     * signed out, then embedded, and that took 16 seconds in a listener's log.
+     * So visionOS starts once the usual ask is [VISIONOS_DELAY_MS] in without a
+     * picture, or as soon as it fails, and the first picture either finds is
+     * shown. An answer that the video has no picture (a catalogue track's still
+     * cover) stands, and visionOS isn't asked again once its link was refused.
+     */
+    private suspend fun withVisionOsFallback(
+        videoId: String,
+        cap: Int,
+        skip: Set<String>,
+    ): InnerTubeXResolver.VideoStream? = coroutineScope {
+        val usual = async { attempt { innerTubeXPicture(videoId, cap, skip) } }
+        if (skip.any { it.startsWith(InnerTubeXResolver.VISIONOS_CLIENT) }) {
+            return@coroutineScope usual.await().getOrThrow()
+        }
+        val early = withTimeoutOrNull(VISIONOS_DELAY_MS) { usual.await() }
+        // Found, or found there is none: either way the usual answer stands.
+        if (early?.isSuccess == true) return@coroutineScope early.getOrThrow()
+
+        TrackLog.d(
+            TAG,
+            if (early == null) "video: nothing after ${VISIONOS_DELAY_MS}ms; asking visionOS alongside"
+            else "video: usual clients failed; asking visionOS",
+            about = videoId,
+        )
+        val vision = async {
+            attempt {
+                withContext(Dispatchers.IO) {
+                    InnerTubeXResolver.extractVideo(
+                        videoId, cap, skip, client = InnerTubeXResolver.VISIONOS_CLIENT,
+                    )
+                }
+            }
+        }
+        val usualFirst = early == null && select {
+            usual.onAwait { true }
+            vision.onAwait { false }
+        }
+        if (usualFirst) {
+            val result = usual.await()
+            if (result.isSuccess) {
+                vision.cancel()
+                return@coroutineScope result.getOrThrow()
+            }
+        }
+        // The usual ask failed, or visionOS answered first.
+        val found = vision.await().getOrNull()
+        if (found != null) {
+            usual.cancel()
+            TrackLog.d(TAG, "video: visionOS found the picture", about = videoId)
+            return@coroutineScope found
+        }
+        // visionOS had nothing: the usual ask's answer is the one to act on.
+        usual.await().getOrThrow()
+    }
+
+    /** [block]'s outcome, with cancellation still cancelling. */
+    private suspend inline fun <T> attempt(block: () -> T): Result<T> =
+        try {
+            Result.success(block())
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+
+    private suspend fun innerTubeXPicture(
+        videoId: String,
+        cap: Int,
+        skip: Set<String>,
+    ): InnerTubeXResolver.VideoStream? {
         if (videoId !in ageGated) {
             val plain = try {
                 withContext(Dispatchers.IO) { InnerTubeXResolver.extractVideo(videoId, cap, skip) }
@@ -439,6 +539,16 @@ object MusicVideoEngine {
                 throw e
             } catch (e: StreamResolveException) {
                 TrackLog.w(TAG, "video: no picture (${e.reason}): ${e.message}", about = videoId)
+                // InnerTubeX's message is generic; what each client was told is
+                // only in its diagnostics, and it's what says why.
+                e.diagnostics?.let { d ->
+                    d.attempts.forEach { a ->
+                        TrackLog.w(TAG, "video: ${a.profileId} (${a.clientName}): ${a.outcome}", about = videoId)
+                    }
+                    if (d.attempts.isEmpty()) {
+                        TrackLog.w(TAG, "video: no client attempts recorded", about = videoId)
+                    }
+                }
                 if (loadedId != videoId) return@launch
                 loadedId = null
                 // Settled until something changes it: the age gate by a sign-in
@@ -561,6 +671,9 @@ object MusicVideoEngine {
     private const val METERED_HEIGHT = 480
     private const val KEY_QUALITY = "quality"
 
+    /** Heights a failed decode falls down, tallest first. */
+    private val HEIGHT_LADDER = intArrayOf(4320, 2160, 1440, 1080, 720, 480, 360, 240)
+
     /** The same as the audio's: googlevideo's ways of refusing a URL. */
     private val REFUSAL_CODES = setOf(403, 404, 410)
 
@@ -575,6 +688,25 @@ object MusicVideoEngine {
     private val ESCALATED_REASONS = setOf(
         StreamResolveException.Reason.AGE_RESTRICTED,
         StreamResolveException.Reason.NO_PLAYABLE_STREAM,
+    )
+
+    /**
+     * What InnerTubeX fails with when its video clients were turned away rather
+     * than the video having no picture: worth NewPipe's second opinion. Not the
+     * age gate, which NewPipe can't pass signed out, nor a network failure,
+     * which would fail NewPipe the same way.
+     */
+    /**
+     * How long the usual picture ask has before visionOS starts beside it.
+     * A working one answers in well under a second, PO token included.
+     */
+    private const val VISIONOS_DELAY_MS = 2_000L
+
+    private val NEWPIPE_REASONS = setOf(
+        StreamResolveException.Reason.UNAVAILABLE,
+        StreamResolveException.Reason.NO_PLAYABLE_STREAM,
+        StreamResolveException.Reason.EXPLICIT_UNSUPPORTED,
+        StreamResolveException.Reason.UNKNOWN,
     )
 }
 

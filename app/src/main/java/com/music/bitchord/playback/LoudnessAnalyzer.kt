@@ -93,11 +93,19 @@ object LoudnessAnalyzer {
      */
     fun measureLoudnessDb(context: Context, uri: String): Double? {
         val parsed = runCatching { Uri.parse(uri) }.getOrNull() ?: return null
-        val source = LocalAudioSource.open(context.contentResolver, parsed) ?: return null
+        val source = LocalAudioSource.open(context.contentResolver, parsed) ?: run {
+            Log.w(TAG, "Cannot open $uri for loudness measurement")
+            return null
+        }
         return try {
-            val lufs = measureLufs(context, source) ?: return null
+            val lufs = measureLufs(context, source) ?: run {
+                Log.w(TAG, "Could not measure loudness for $uri")
+                return null
+            }
             if (!lufs.isFinite()) return null
-            (lufs - TARGET_LUFS).coerceIn(-30.0, 30.0)
+            val db = (lufs - TARGET_LUFS).coerceIn(-30.0, 30.0)
+            Log.i(TAG, "Measured $uri: ${String.format(java.util.Locale.US, "%.1f", lufs)} LUFS, $db dB correction")
+            db
         } catch (error: Exception) {
             Log.w(TAG, "Loudness measurement failed for $uri: ${error.message}")
             null
@@ -106,22 +114,40 @@ object LoudnessAnalyzer {
         }
     }
 
+    /**
+     * Samples up to four 30-second windows (start, middle and end of the track)
+     * instead of decoding the whole file. It runs in a fraction of the time on
+     * a 32-bit phone, and gating the windows together still gives the same
+     * integrated figure for the track's recording level.
+     */
     private fun measureLufs(context: Context, source: MediaDataSource): Double? {
         val duration = AudioDecoder.containerDurationSeconds(source) ?: return null
         if (duration <= 0.0) return null
         val meter = Bs1770Meter()
         var processedAny = false
-        AudioDecoder.streamRegionStereo(
-            source = source,
-            startSeconds = 0.0,
-            endSeconds = duration + 1.0,
-        ) { left, right, sampleRate ->
-            if (sampleRate > 0 && left.isNotEmpty()) {
-                meter.configure(sampleRate)
-                meter.feed(left, right)
-                processedAny = true
+        val windows: List<Pair<Double, Double>> = if (duration <= 90.0) {
+            listOf(0.0 to (duration + 1.0))
+        } else {
+            val length = 30.0
+            listOf(0.05, 0.35, 0.65, 0.85).mapNotNull { fraction ->
+                val start = (duration * fraction).coerceAtLeast(0.0)
+                val end = (start + length).coerceAtMost(duration + 0.5)
+                if (end - start > 5.0) start to end else null
             }
-        } ?: return null
+        }
+        for ((start, end) in windows) {
+            AudioDecoder.streamRegionStereo(
+                source = source,
+                startSeconds = start,
+                endSeconds = end,
+            ) { left, right, sampleRate ->
+                if (sampleRate > 0 && left.isNotEmpty()) {
+                    meter.configure(sampleRate)
+                    meter.feed(left, right)
+                    processedAny = true
+                }
+            }
+        }
         if (!processedAny) return null
         return meter.integratedLufs()
     }

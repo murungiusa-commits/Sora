@@ -23,6 +23,7 @@
 
 package com.music.bitchord.playback.smart
 
+import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaDataSource
 import android.media.MediaExtractor
@@ -120,8 +121,8 @@ object AudioDecoder {
         abort: () -> Boolean = { false },
     ): Pair<Pcm, Double>? {
         val chunks = ArrayList<FloatArray>()
-        val decoded = decodeRaw(source, startSeconds, endSeconds, abort) { buffer, info, channels, _ ->
-            chunks += toMono(buffer, info, channels)
+        val decoded = decodeRaw(source, startSeconds, endSeconds, abort) { buffer, info, channels, _, encoding ->
+            chunks += toMono(buffer, info, channels, encoding)
         } ?: return null
         return Pcm(flatten(chunks), decoded.first) to decoded.second
     }
@@ -143,9 +144,9 @@ object AudioDecoder {
         val left = ArrayList<FloatArray>()
         val right = ArrayList<FloatArray>()
         var mono = true
-        val decoded = decodeRaw(source, startSeconds, endSeconds, abort) { buffer, info, channels, _ ->
+        val decoded = decodeRaw(source, startSeconds, endSeconds, abort) { buffer, info, channels, _, encoding ->
             if (channels > 1) mono = false
-            toStereo(buffer, info, channels, left, right)
+            toStereo(buffer, info, channels, left, right, encoding)
         } ?: return null
         return StereoPcm(flatten(left), flatten(right), decoded.first, monoSource = mono) to decoded.second
     }
@@ -163,8 +164,8 @@ object AudioDecoder {
         abort: () -> Boolean = { false },
         onChunk: (left: FloatArray, right: FloatArray?, sampleRate: Int) -> Unit,
     ): Pair<Double, Double>? =
-        decodeRaw(source, startSeconds, endSeconds, abort) { buffer, info, channels, rate ->
-            val stereo = toStereoChunk(buffer, info, channels)
+        decodeRaw(source, startSeconds, endSeconds, abort) { buffer, info, channels, rate, encoding ->
+            val stereo = toStereoChunk(buffer, info, channels, encoding)
             onChunk(stereo.first, stereo.second, rate)
         }
 
@@ -180,8 +181,8 @@ object AudioDecoder {
         abort: () -> Boolean = { false },
         onChunk: (samples: FloatArray, atSeconds: Double, sampleRate: Int) -> Unit,
     ): Pair<Double, Double>? =
-        decodeRaw(source, startSeconds, endSeconds, abort) { buffer, info, channels, rate ->
-            onChunk(toMono(buffer, info, channels), info.presentationTimeUs / 1_000_000.0, rate)
+        decodeRaw(source, startSeconds, endSeconds, abort) { buffer, info, channels, rate, encoding ->
+            onChunk(toMono(buffer, info, channels, encoding), info.presentationTimeUs / 1_000_000.0, rate)
         }
 
     /** Concatenates the decoded chunks into one contiguous buffer. */
@@ -208,7 +209,7 @@ object AudioDecoder {
         startSeconds: Double,
         endSeconds: Double,
         abort: () -> Boolean,
-        onBuffer: (ByteBuffer, MediaCodec.BufferInfo, Int, Int) -> Unit,
+        onBuffer: (ByteBuffer, MediaCodec.BufferInfo, Int, Int, Int) -> Unit,
     ): Pair<Double, Double>? {
         if (endSeconds <= startSeconds) return null
         val extractor = MediaExtractor()
@@ -235,6 +236,7 @@ object AudioDecoder {
             val bufferInfo = MediaCodec.BufferInfo()
             var outputChannels = format.intOrNull(MediaFormat.KEY_CHANNEL_COUNT) ?: 1
             var outputRate = format.intOrNull(MediaFormat.KEY_SAMPLE_RATE) ?: 0
+            var outputEncoding = format.intOrNull(MediaFormat.KEY_PCM_ENCODING) ?: AudioFormat.ENCODING_PCM_16BIT
             var actualStartSeconds = -1.0
             var sawFirstSample = false
             var inputDone = false
@@ -280,6 +282,7 @@ object AudioDecoder {
                             val newFormat = codec.outputFormat
                             outputRate = newFormat.intOrNull(MediaFormat.KEY_SAMPLE_RATE) ?: outputRate
                             outputChannels = newFormat.intOrNull(MediaFormat.KEY_CHANNEL_COUNT) ?: outputChannels
+                            outputEncoding = newFormat.intOrNull(MediaFormat.KEY_PCM_ENCODING) ?: outputEncoding
                         }
                         MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED -> Unit
                         else -> if (outputIndex >= 0) {
@@ -292,7 +295,7 @@ object AudioDecoder {
                                     sawFirstSample = true
                                 }
                                 codec.getOutputBuffer(outputIndex)?.let { output ->
-                                    onBuffer(output, bufferInfo, outputChannels, outputRate)
+                                    onBuffer(output, bufferInfo, outputChannels, outputRate, outputEncoding)
                                 }
                                 if (bufferInfo.presentationTimeUs > endUs) outputDone = true
                             }
@@ -314,9 +317,31 @@ object AudioDecoder {
         }
     }
 
-    /** Downmixes one 16-bit PCM output buffer to mono float in [-1, 1]. */
-    private fun toMono(buffer: ByteBuffer, info: MediaCodec.BufferInfo, channels: Int): FloatArray {
+    /** Downmixes one PCM output buffer to mono float in [-1, 1]. */
+    private fun toMono(
+        buffer: ByteBuffer,
+        info: MediaCodec.BufferInfo,
+        channels: Int,
+        encoding: Int = AudioFormat.ENCODING_PCM_16BIT,
+    ): FloatArray {
         val safeChannels = max(1, channels)
+        if (encoding == AudioFormat.ENCODING_PCM_FLOAT) {
+            val floats = buffer.duplicate().apply {
+                order(ByteOrder.LITTLE_ENDIAN)
+                position(info.offset)
+                limit(info.offset + info.size)
+            }.asFloatBuffer()
+            val frames = floats.remaining() / safeChannels
+            val mono = FloatArray(frames)
+            val frame = FloatArray(safeChannels)
+            for (index in 0 until frames) {
+                floats.get(frame, 0, safeChannels)
+                var sum = 0f
+                for (value in frame) sum += value
+                mono[index] = sum / safeChannels
+            }
+            return mono
+        }
         val shorts = buffer.duplicate().apply {
             order(ByteOrder.LITTLE_ENDIAN)
             position(info.offset)
@@ -348,8 +373,26 @@ object AudioDecoder {
         buffer: ByteBuffer,
         info: MediaCodec.BufferInfo,
         channels: Int,
+        encoding: Int = AudioFormat.ENCODING_PCM_16BIT,
     ): Pair<FloatArray, FloatArray?> {
         val safeChannels = max(1, channels)
+        if (encoding == AudioFormat.ENCODING_PCM_FLOAT) {
+            val floats = buffer.duplicate().apply {
+                order(ByteOrder.LITTLE_ENDIAN)
+                position(info.offset)
+                limit(info.offset + info.size)
+            }.asFloatBuffer()
+            val frames = floats.remaining() / safeChannels
+            val leftChunk = FloatArray(frames)
+            val rightChunk = if (safeChannels > 1) FloatArray(frames) else null
+            val frame = FloatArray(safeChannels)
+            for (index in 0 until frames) {
+                floats.get(frame, 0, safeChannels)
+                leftChunk[index] = frame[0]
+                if (rightChunk != null) rightChunk[index] = frame[1]
+            }
+            return leftChunk to rightChunk
+        }
         val shorts = buffer.duplicate().apply {
             order(ByteOrder.LITTLE_ENDIAN)
             position(info.offset)
@@ -373,8 +416,28 @@ object AudioDecoder {
         channels: Int,
         left: MutableList<FloatArray>,
         right: MutableList<FloatArray>,
+        encoding: Int = AudioFormat.ENCODING_PCM_16BIT,
     ) {
         val safeChannels = max(1, channels)
+        if (encoding == AudioFormat.ENCODING_PCM_FLOAT) {
+            val floats = buffer.duplicate().apply {
+                order(ByteOrder.LITTLE_ENDIAN)
+                position(info.offset)
+                limit(info.offset + info.size)
+            }.asFloatBuffer()
+            val frames = floats.remaining() / safeChannels
+            val leftChunk = FloatArray(frames)
+            val rightChunk = FloatArray(frames)
+            val frame = FloatArray(safeChannels)
+            for (index in 0 until frames) {
+                floats.get(frame, 0, safeChannels)
+                leftChunk[index] = frame[0]
+                rightChunk[index] = if (safeChannels > 1) frame[1] else frame[0]
+            }
+            left += leftChunk
+            right += rightChunk
+            return
+        }
         val shorts = buffer.duplicate().apply {
             order(ByteOrder.LITTLE_ENDIAN)
             position(info.offset)

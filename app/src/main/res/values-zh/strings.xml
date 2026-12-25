@@ -1707,4 +1707,10 @@
     <string name="show_music_video_picture_subtitle">Play a track\'s music video as its cover art</string>
     <string name="video_fullscreen_button">Full-screen button</string>
     <string name="video_fullscreen_button_subtitle">Show the expand button on music video cards</string>
+    <string name="borderless_video">Borderless video</string>
+    <string name="borderless_video_subtitle">Show the video edge to edge like the cover art, fading into the background</string>
+    <string name="inline_lyrics_font_size">Inline lyrics size</string>
+    <string name="inline_lyrics_font_size_subtitle">Text size of the one-line lyrics under the artwork</string>
+    <string name="local_loudness_normalization">Local file loudness</string>
+    <string name="local_loudness_normalization_subtitle">Normalize local files and downloads using loudness measured on this device</string>
 </resources>

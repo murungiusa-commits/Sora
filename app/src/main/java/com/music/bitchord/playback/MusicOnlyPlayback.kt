@@ -11,6 +11,10 @@ import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -53,12 +57,27 @@ object MusicOnlyPlayback {
     /** Videos playing as themselves for now, because no audio version was found. */
     private val settled = MutableStateFlow<Set<String>>(emptySet())
 
+    /**
+     * Bumped whenever [kept] or [settled] changes. [showsPicture] reads it, so
+     * a composable that asked is asked again when a held video settles.
+     */
+    private var decisions by mutableIntStateOf(0)
+
+    /** Emits whenever a video's picture verdict may have changed, for callers outside Compose. */
+    val pictureChanges: Flow<Unit> = combine(kept, settled) { _, _ -> }
+
+    private fun decide(change: () -> Unit) {
+        change()
+        decisions++
+    }
+
     /** Never in a party, where everyone hears the one cut — see [ListenTogether]. */
     fun isActive(): Boolean =
         AppSettings.preferMusicOnly.value && !ListenTogether.state.value.inParty
 
     /** Whether [videoId], a music video, shows its picture rather than its artwork. */
-    fun showsPicture(videoId: String): Boolean = !isActive() || videoId in kept.value
+    fun showsPicture(videoId: String): Boolean =
+        decisions >= 0 && (!isActive() || videoId in kept.value || videoId in settled.value)
 
     /** Whether this playback URI is a music video still owed its answer. */
     fun holds(uri: Uri): Boolean {
@@ -74,19 +93,19 @@ object MusicOnlyPlayback {
     fun wants(item: MediaItem): Boolean = item.localConfiguration?.uri?.let(::holds) == true
 
     /** [videoId] plays as itself: no audio version, or none in time. */
-    fun settle(videoId: String) = settled.update { it + videoId }
+    fun settle(videoId: String) = decide { settled.update { it + videoId } }
 
     /** A later play asks again, as a failed lookup may only have been the network. */
-    fun forgetExcept(videoIds: Set<String>) = settled.update { it intersect videoIds }
+    fun forgetExcept(videoIds: Set<String>) = decide { settled.update { it intersect videoIds } }
 
     /** The listener switched to [videoId] by hand. */
-    fun keep(videoId: String) = kept.update { it + videoId }
+    fun keep(videoId: String) = decide { kept.update { it + videoId } }
 
     /** The listener switched away from [videoId] by hand. */
-    fun letGo(videoId: String) = kept.update { it - videoId }
+    fun letGo(videoId: String) = decide { kept.update { it - videoId } }
 
     /** The setting changed, so nothing decided under the old value stands. */
-    fun reset() {
+    fun reset() = decide {
         kept.value = emptySet()
         settled.value = emptySet()
     }

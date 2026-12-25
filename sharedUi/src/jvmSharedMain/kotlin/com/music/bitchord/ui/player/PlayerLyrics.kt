@@ -2828,11 +2828,13 @@ private fun CurrentLyricLine(
     modifier: Modifier = Modifier,
 ) {
     val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
+    val inlineFontScale by PlayerSettings.inlineLyricsFontScale.collectAsStateWithLifecycle()
     // One line box whatever the script: left to the font, a Devanagari or
     // Gurmukhi line is taller than a Latin one and the credits and artwork
     // above this strip shift up and down as lines change language.
     val stripStyle = MaterialTheme.typography.titleMedium.copy(
-        lineHeight = STRIP_LINE_HEIGHT,
+        fontSize = MaterialTheme.typography.titleMedium.fontSize * inlineFontScale,
+        lineHeight = STRIP_LINE_HEIGHT * inlineFontScale,
         lineHeightStyle = LineHeightStyle(
             alignment = LineHeightStyle.Alignment.Center,
             trim = LineHeightStyle.Trim.None,

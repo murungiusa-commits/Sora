@@ -289,6 +289,8 @@ interface PlayerSettingsSource {
     val fullScreenVideoControlsAutoHide: StateFlow<Boolean>
     /** Whether the full-screen button shows on a music video card. */
     val showVideoFullscreenButton: StateFlow<Boolean>
+    /** Show a music video full-bleed like the cover art instead of in a card. */
+    val borderlessVideo: StateFlow<Boolean>
     val showTotalDuration: StateFlow<Boolean>
     val hideSongStatus: StateFlow<Boolean>
     /** Hides the lyrics preview strip on the main and mini player screens. */
@@ -305,6 +307,8 @@ interface PlayerSettingsSource {
     val lyricsOffsetMs: StateFlow<Int>
     /** Show translate/romanize action buttons in the lyrics view. */
     val showLyricsActions: StateFlow<Boolean>
+    /** Text size multiplier for the inline lyric strip. */
+    val inlineLyricsFontScale: StateFlow<Float>
     val lyricsSourceOrder: StateFlow<List<LyricsSource>>
     val meteredConnection: StateFlow<Boolean?>
     /** A temporary cap over both ceilings, null when none applies — the watch's, on the phone. */

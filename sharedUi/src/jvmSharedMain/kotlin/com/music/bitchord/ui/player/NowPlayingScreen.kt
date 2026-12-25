@@ -1071,6 +1071,7 @@ fun NowPlayingScreen(
     val fullScreenVideoCrop by PlayerSettings.fullScreenVideoCrop.collectAsStateWithLifecycle()
     val fullScreenVideoControlsAutoHide by PlayerSettings.fullScreenVideoControlsAutoHide.collectAsStateWithLifecycle()
     val showVideoFullscreenButton by PlayerSettings.showVideoFullscreenButton.collectAsStateWithLifecycle()
+    val borderlessVideo by PlayerSettings.borderlessVideo.collectAsStateWithLifecycle()
     val sessionCanvas = rememberCanvasArtwork(song)?.takeUnless { videoMode }
         ?.nowPlayingRendition(fullCanvasWindow)
     val coverEntry = remember(song.videoId, song.queueEntryId, queue, queueIndex) {
@@ -1687,11 +1688,14 @@ fun NowPlayingScreen(
     // Spotify Canvas is the player background on a phone, independent of the
     // still-art full-bleed preference. Other providers and static artwork keep
     // answering to that preference exactly as before.
-    // A music video sits in the card's place at its own 16:9, never full bleed.
-    val heroMode = !videoMode && (
+    // Borderless video: the picture takes the full-bleed cover art's place —
+    // edge to edge at the top, fading out before the controls. Without it a
+    // music video sits in the card's place at its own 16:9.
+    val videoFullBleed = videoMode && borderlessVideo && playerFillsWindow(windowWidth)
+    val heroMode = videoFullBleed || (!videoMode && (
         spotifyCanvasOnPhone ||
             (fullBleedArt && playerFillsWindow(windowWidth))
-        )
+        ))
 
     // Whether there's a still image to blow out — a placeholder tile is a card
     // or it is nothing, and going full-bleed with one would just tint the top
@@ -2659,7 +2663,7 @@ fun NowPlayingScreen(
                             lyricStrip = if (miniLyricsPlacement == MiniLyricsPlacement.SIDE && !lyricsOpen) {
                                 {
                                     CurrentLyricStrip(
-                                        lines = lyrics.orEmpty(),
+                                        lines = lyricsTranslation.displayedLyrics,
                                         trackKey = song.videoId,
                                         playhead = lyricsPlayhead,
                                         isPlaying = isPlaying && position.advancing,
@@ -3640,7 +3644,7 @@ fun NowPlayingScreen(
                         // card. Zero until there is a banner to be, which is to say
                         // until [heroHeight] and the player's width have been measured.
                         fun bannerShare(): Float = if (heroHeight > 0.dp && playerBounds.width > 0) {
-                            autoMixStaticSleeveShare(fullBleedArt, heroT.value, heroIncomingStill != null)
+                            autoMixStaticSleeveShare(fullBleedArt || videoFullBleed, heroT.value, heroIncomingStill != null)
                         } else 0f
                         // How much of the banner is on screen: its share, given up as
                         // the sleeve collapses — the same movement as the collapse
@@ -4248,7 +4252,7 @@ fun NowPlayingScreen(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 CurrentLyricStrip(
-                                    lines = lyrics.orEmpty(),
+                                    lines = lyricsTranslation.displayedLyrics,
                                     trackKey = song.videoId,
                                     playhead = lyricsPlayhead,
                                     isPlaying = isPlaying && position.advancing,
@@ -4709,7 +4713,7 @@ fun NowPlayingScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             CurrentLyricStrip(
-                                lines = lyrics.orEmpty(),
+                                lines = lyricsTranslation.displayedLyrics,
                                 trackKey = song.videoId,
                                 playhead = lyricsPlayhead,
                                 isPlaying = isPlaying && position.advancing,

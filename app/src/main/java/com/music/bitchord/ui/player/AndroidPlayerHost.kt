@@ -86,6 +86,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val fullScreenVideoHeavyFeatures get() = AppSettings.fullScreenVideoHeavyFeatures
         override val fullScreenVideoControlsAutoHide get() = AppSettings.fullScreenVideoControlsAutoHide
         override val showVideoFullscreenButton get() = AppSettings.showVideoFullscreenButton
+        override val borderlessVideo get() = AppSettings.borderlessVideo
         override val showTotalDuration get() = AppSettings.showTotalDuration
         override val hideSongStatus get() = AppSettings.hideSongStatus
         override val hideLyricsPreview get() = AppSettings.hideLyricsPreview
@@ -98,6 +99,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val lyricsBlur get() = AppSettings.lyricsBlur
         override val lyricsOffsetMs get() = AppSettings.lyricsOffsetMs
         override val showLyricsActions get() = AppSettings.showLyricsActions
+        override val inlineLyricsFontScale get() = AppSettings.inlineLyricsFontScale
         override val lyricsSourceOrder get() = AppSettings.lyricsSourceOrder
         override val meteredConnection get() = AppSettings.meteredConnection
         override val streamCeilingOverride get() = AppSettings.streamCeilingOverride

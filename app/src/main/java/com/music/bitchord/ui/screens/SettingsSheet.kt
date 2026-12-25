@@ -278,6 +278,7 @@ fun SettingsScreen(
     val liquidGlassSupported = isGlassSupported()
     val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
     val showLyricsActions by AppSettings.showLyricsActions.collectAsStateWithLifecycle()
+    val inlineLyricsFontScale by AppSettings.inlineLyricsFontScale.collectAsStateWithLifecycle()
     val animatedCanvas by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
     val canvasOverCellular by AppSettings.canvasOverCellular.collectAsStateWithLifecycle()
     val signatureApiEnabled by AppSettings.signatureApiEnabled.collectAsStateWithLifecycle()
@@ -288,6 +289,7 @@ fun SettingsScreen(
     val fullScreenVideoHeavyFeatures by AppSettings.fullScreenVideoHeavyFeatures.collectAsStateWithLifecycle()
     val fullScreenVideoControlsAutoHide by AppSettings.fullScreenVideoControlsAutoHide.collectAsStateWithLifecycle()
     val showVideoFullscreenButton by AppSettings.showVideoFullscreenButton.collectAsStateWithLifecycle()
+    val borderlessVideo by AppSettings.borderlessVideo.collectAsStateWithLifecycle()
     val showMusicVideoPicture by AppSettings.showMusicVideoPicture.collectAsStateWithLifecycle()
     val fullBleedDetailArtwork by AppSettings.fullBleedDetailArtwork.collectAsStateWithLifecycle()
     val showTotalDuration by AppSettings.showTotalDuration.collectAsStateWithLifecycle()
@@ -315,6 +317,7 @@ fun SettingsScreen(
     val soundTrebleDb by AppSettings.soundTrebleDb.collectAsStateWithLifecycle()
     val soundVocalDb by AppSettings.soundVocalDb.collectAsStateWithLifecycle()
     val loudnessOffOnSpeaker by AppSettings.loudnessOffOnSpeaker.collectAsStateWithLifecycle()
+    val localLoudnessNormalization by AppSettings.localLoudnessNormalization.collectAsStateWithLifecycle()
     val videoDefaultQuality by AppSettings.videoDefaultQuality.collectAsStateWithLifecycle()
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
     val playingFormat by NerdStats.current.collectAsStateWithLifecycle()
@@ -896,6 +899,23 @@ fun SettingsScreen(
                             )
                         },
                         onClick = { AppSettings.setLoudnessNormalization(!loudnessNormalization) },
+                    )
+                }
+            }
+            val localLoudnessTitle = stringResource(R.string.local_loudness_normalization)
+            row(localLoudnessTitle, "loudness", "local", "files", "downloads", "normalize", "replaygain", "lufs") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.VolumeUp,
+                        title = localLoudnessTitle,
+                        subtitle = stringResource(R.string.local_loudness_normalization_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = localLoudnessNormalization,
+                                onCheckedChange = AppSettings::setLocalLoudnessNormalization,
+                            )
+                        },
+                        onClick = { AppSettings.setLocalLoudnessNormalization(!localLoudnessNormalization) },
                     )
                 }
             }
@@ -1566,6 +1586,21 @@ fun SettingsScreen(
                     onClick = { AppSettings.setShowVideoFullscreenButton(!showVideoFullscreenButton) },
                 )
             }
+            val borderlessVideoTitle = stringResource(R.string.borderless_video)
+            row(borderlessVideoTitle, "video", "border", "borderless", "cover", "edge", "full") {
+                SettingsRow(
+                    icon = SfIcons.Fullscreen,
+                    title = borderlessVideoTitle,
+                    subtitle = stringResource(R.string.borderless_video_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = borderlessVideo,
+                            onCheckedChange = AppSettings::setBorderlessVideo,
+                        )
+                    },
+                    onClick = { AppSettings.setBorderlessVideo(!borderlessVideo) },
+                )
+            }
             // Listed at every width: the page itself keeps the framed sleeve
             // wherever a square the window's width wouldn't fit — see
             // [ReleaseHeader].
@@ -1778,6 +1813,19 @@ fun SettingsScreen(
                             )
                         },
                         onClick = { AppSettings.setShowLyricsActions(!showLyricsActions) },
+                    )
+                }
+                val inlineLyricsSizeTitle = stringResource(R.string.inline_lyrics_font_size)
+                row(inlineLyricsSizeTitle, "lyrics", "inline", "font", "size", "text") {
+                    SliderRow(
+                        icon = SfIcons.Font,
+                        title = inlineLyricsSizeTitle,
+                        subtitle = stringResource(R.string.inline_lyrics_font_size_subtitle),
+                        value = "${(inlineLyricsFontScale * 100).roundToInt()}%",
+                        sliderValue = inlineLyricsFontScale,
+                        onSliderValue = { AppSettings.setInlineLyricsFontScale(it) },
+                        valueRange = 0.8f..1.8f,
+                        steps = 9,
                     )
                 }
                 val lyricsSourcesTitle = stringResource(R.string.lyrics_sources)

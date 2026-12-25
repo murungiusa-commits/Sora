@@ -383,6 +383,13 @@ object AppSettings {
     val loudnessOffOnSpeaker = MutableStateFlow(true)
 
     /**
+     * Level tracks already on the device (local files, downloads, uploads) to
+     * the same loudness. Their figure is measured on-device rather than taken
+     * from YouTube, so this has its own switch beside [loudnessNormalization].
+     */
+    val localLoudnessNormalization = MutableStateFlow(true)
+
+    /**
      * Whether a source offering a Dolby Atmos rendition is allowed to serve it.
      *
      * On by default: where the device can decode it, Atmos is the premium
@@ -678,7 +685,10 @@ object AppSettings {
     val lyricsOffsetMs = MutableStateFlow(0)
 
     /** Shows translate/globe lyric action buttons in the lyrics view. */
-    val showLyricsActions = MutableStateFlow(false)
+    val showLyricsActions = MutableStateFlow(true)
+
+    /** Text size multiplier for the one-line inline lyric strip. */
+    val inlineLyricsFontScale = MutableStateFlow(1f)
 
     /**
      * Which language the lyrics translate button translates *into*.
@@ -789,6 +799,12 @@ object AppSettings {
      * Turn off to keep the video card without the expand button.
      */
     val showVideoFullscreenButton = MutableStateFlow(true)
+
+    /**
+     * Show a music video edge to edge like the full-bleed cover art, fading into
+     * the background before the controls, instead of inside a framed card.
+     */
+    val borderlessVideo = MutableStateFlow(false)
 
     /**
      * The album and playlist page's answer to [fullBleedArtwork]: the sleeve
@@ -1272,6 +1288,7 @@ object AppSettings {
         convertForLimitedDac.value = prefs.getBoolean(KEY_CONVERT_FOR_LIMITED_DAC, false)
         loudnessNormalization.value = prefs.getBoolean(KEY_LOUDNESS_NORMALIZATION, true)
         loudnessOffOnSpeaker.value = prefs.getBoolean(KEY_LOUDNESS_OFF_ON_SPEAKER, true)
+        localLoudnessNormalization.value = prefs.getBoolean(KEY_LOCAL_LOUDNESS_NORMALIZATION, true)
         dolbyAtmos.value = prefs.getBoolean(KEY_DOLBY_ATMOS, true)
         directSourceStream.value = prefs.getBoolean(KEY_DIRECT_SOURCE_STREAM, false)
         youtubePremiumAudio.value = prefs.getBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, false)
@@ -1387,7 +1404,9 @@ object AppSettings {
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
             .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
-        showLyricsActions.value = prefs.getBoolean(KEY_SHOW_LYRICS_ACTIONS, false)
+        showLyricsActions.value = prefs.getBoolean(KEY_SHOW_LYRICS_ACTIONS, true)
+        inlineLyricsFontScale.value = prefs.getFloat(KEY_INLINE_LYRICS_FONT_SCALE, 1f)
+            .coerceIn(MIN_INLINE_LYRICS_FONT_SCALE, MAX_INLINE_LYRICS_FONT_SCALE)
         translationLanguage.value = prefs.getString(KEY_TRANSLATION_LANGUAGE, "").orEmpty()
         if (highPerformanceMode.value) {
             reduceAnimation.value = false
@@ -1418,6 +1437,7 @@ object AppSettings {
         fullScreenVideoControlsAutoHide.value = prefs.getBoolean(KEY_FULL_SCREEN_VIDEO_CONTROLS_AUTO_HIDE, false)
         showMusicVideoPicture.value = prefs.getBoolean(KEY_SHOW_MUSIC_VIDEO_PICTURE, true)
         showVideoFullscreenButton.value = prefs.getBoolean(KEY_SHOW_VIDEO_FULLSCREEN_BUTTON, true)
+        borderlessVideo.value = prefs.getBoolean(KEY_BORDERLESS_VIDEO, false)
         // Full-screen playlist artwork is the default. One-time upgrade so
         // installs that predate it don't stay on the old flat cover.
         if (!prefs.contains("full_bleed_detail_default_v2")) {
@@ -2235,6 +2255,12 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_SHOW_LYRICS_ACTIONS, value).apply()
     }
 
+    fun setInlineLyricsFontScale(value: Float) {
+        val normalized = value.coerceIn(MIN_INLINE_LYRICS_FONT_SCALE, MAX_INLINE_LYRICS_FONT_SCALE)
+        inlineLyricsFontScale.value = normalized
+        prefs.edit().putFloat(KEY_INLINE_LYRICS_FONT_SCALE, normalized).apply()
+    }
+
     /** Blank restores "follow the app language"; see [translationLanguage]. */
     fun setTranslationLanguage(value: String) {
         translationLanguage.value = value
@@ -2426,6 +2452,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_SHOW_VIDEO_FULLSCREEN_BUTTON, value).apply()
     }
 
+    fun setBorderlessVideo(value: Boolean) {
+        borderlessVideo.value = value
+        prefs.edit().putBoolean(KEY_BORDERLESS_VIDEO, value).apply()
+    }
+
     fun setFullBleedDetailArtwork(value: Boolean) {
         fullBleedDetailArtwork.value = value
         prefs.edit().putBoolean(KEY_FULL_BLEED_DETAIL_ARTWORK, value).apply()
@@ -2551,6 +2582,11 @@ object AppSettings {
     fun setLoudnessNormalization(value: Boolean) {
         loudnessNormalization.value = value
         prefs.edit().putBoolean(KEY_LOUDNESS_NORMALIZATION, value).apply()
+    }
+
+    fun setLocalLoudnessNormalization(value: Boolean) {
+        localLoudnessNormalization.value = value
+        prefs.edit().putBoolean(KEY_LOCAL_LOUDNESS_NORMALIZATION, value).apply()
     }
 
     fun setSoundShapingEnabled(value: Boolean) {
@@ -3057,6 +3093,11 @@ object AppSettings {
     private const val KEY_CONVERT_FOR_LIMITED_DAC = "convert_for_limited_dac"
     private const val KEY_LOUDNESS_NORMALIZATION = "loudness_normalization"
     private const val KEY_LOUDNESS_OFF_ON_SPEAKER = "loudness_off_on_speaker"
+    private const val KEY_LOCAL_LOUDNESS_NORMALIZATION = "local_loudness_normalization"
+    private const val KEY_INLINE_LYRICS_FONT_SCALE = "inline_lyrics_font_scale"
+    private const val KEY_BORDERLESS_VIDEO = "borderless_video"
+    private const val MIN_INLINE_LYRICS_FONT_SCALE = 0.8f
+    private const val MAX_INLINE_LYRICS_FONT_SCALE = 1.8f
     private const val KEY_DOLBY_ATMOS = "dolby_atmos"
     private const val KEY_DIRECT_SOURCE_STREAM = "direct_source_stream"
     private const val KEY_YOUTUBE_PREMIUM_AUDIO = "youtube_premium_audio"

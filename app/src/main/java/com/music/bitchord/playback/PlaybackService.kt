@@ -8143,6 +8143,11 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         scope.launch {
+            AppSettings.localLoudnessNormalization.collect {
+                setupLoudness(player?.currentMediaItem?.mediaId)
+            }
+        }
+        scope.launch {
             // Same route the player's output caption reads, so "on speaker"
             // means the same thing here as there.
             combine(
@@ -8287,14 +8292,17 @@ class PlaybackService : MediaLibraryService() {
         ?: 1f
 
     private fun loudnessGainMb(mediaId: String?): Int? {
-        if (!AppSettings.loudnessNormalization.value) return null
         if (AppSettings.loudnessOffOnSpeaker.value &&
             AudioOutputStatus.current.value.routeKind == AudioRouting.Kind.PHONE
         ) return null
         val id = mediaId?.takeIf { it.isNotBlank() } ?: return null
-        val loudnessDb = StreamResolver.loudnessDbFor(id)
-            ?: LocalLoudness.loudnessDbFor(id)
-            ?: return null
+        val youtubeDb = if (AppSettings.loudnessNormalization.value) {
+            StreamResolver.loudnessDbFor(id)
+        } else null
+        val localDb = if (AppSettings.localLoudnessNormalization.value) {
+            LocalLoudness.loudnessDbFor(id)
+        } else null
+        val loudnessDb = youtubeDb ?: localDb ?: return null
         return (-loudnessDb * 100.0).roundToInt().coerceIn(MIN_LOUDNESS_GAIN_MB, MAX_LOUDNESS_GAIN_MB)
     }
 
@@ -8334,6 +8342,7 @@ class PlaybackService : MediaLibraryService() {
      * timer is needed.
      */
     private fun scheduleLocalLoudness(mediaId: String?, uri: String?) {
+        if (!AppSettings.localLoudnessNormalization.value) return
         val id = mediaId?.takeIf { it.isNotBlank() } ?: return
         val localUri = uri?.takeIf { it.isNotBlank() } ?: return
         if (LocalLoudness.isKnown(applicationContext, id)) return
