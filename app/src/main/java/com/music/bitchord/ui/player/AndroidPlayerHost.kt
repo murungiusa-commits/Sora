@@ -88,6 +88,8 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val showVideoFullscreenButton get() = AppSettings.showVideoFullscreenButton
         override val borderlessVideo get() = AppSettings.borderlessVideo
         override val lowEndVideoMode get() = AppSettings.lowEndVideoMode
+        override val showVideoQualityButton get() = AppSettings.showVideoQualityButton
+        override val videoTapTogglesBorderless get() = AppSettings.videoTapTogglesBorderless
         override val showTotalDuration get() = AppSettings.showTotalDuration
         override val hideSongStatus get() = AppSettings.hideSongStatus
         override val hideLyricsPreview get() = AppSettings.hideLyricsPreview

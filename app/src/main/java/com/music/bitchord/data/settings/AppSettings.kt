@@ -812,6 +812,12 @@ object AppSettings {
      */
     val lowEndVideoMode = MutableStateFlow(false)
 
+    /** Show the video quality box in a music video's corner. */
+    val showVideoQualityButton = MutableStateFlow(true)
+
+    /** Tap a music video to switch between borderless fade and a framed card. */
+    val videoTapTogglesBorderless = MutableStateFlow(true)
+
     /**
      * The album and playlist page's answer to [fullBleedArtwork]: the sleeve
      * runs edge to edge off the top of the screen and dissolves into the page
@@ -1445,6 +1451,8 @@ object AppSettings {
         showVideoFullscreenButton.value = prefs.getBoolean(KEY_SHOW_VIDEO_FULLSCREEN_BUTTON, true)
         borderlessVideo.value = prefs.getBoolean(KEY_BORDERLESS_VIDEO, false)
         lowEndVideoMode.value = prefs.getBoolean(KEY_LOW_END_VIDEO_MODE, false)
+        showVideoQualityButton.value = prefs.getBoolean(KEY_SHOW_VIDEO_QUALITY_BUTTON, true)
+        videoTapTogglesBorderless.value = prefs.getBoolean(KEY_VIDEO_TAP_BORDERLESS, true)
         // Full-screen playlist artwork is the default. One-time upgrade so
         // installs that predate it don't stay on the old flat cover.
         if (!prefs.contains("full_bleed_detail_default_v2")) {
@@ -2469,6 +2477,16 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LOW_END_VIDEO_MODE, value).apply()
     }
 
+    fun setShowVideoQualityButton(value: Boolean) {
+        showVideoQualityButton.value = value
+        prefs.edit().putBoolean(KEY_SHOW_VIDEO_QUALITY_BUTTON, value).apply()
+    }
+
+    fun setVideoTapTogglesBorderless(value: Boolean) {
+        videoTapTogglesBorderless.value = value
+        prefs.edit().putBoolean(KEY_VIDEO_TAP_BORDERLESS, value).apply()
+    }
+
     fun setFullBleedDetailArtwork(value: Boolean) {
         fullBleedDetailArtwork.value = value
         prefs.edit().putBoolean(KEY_FULL_BLEED_DETAIL_ARTWORK, value).apply()
@@ -3109,6 +3127,8 @@ object AppSettings {
     private const val KEY_INLINE_LYRICS_FONT_SCALE = "inline_lyrics_font_scale"
     private const val KEY_BORDERLESS_VIDEO = "borderless_video"
     private const val KEY_LOW_END_VIDEO_MODE = "low_end_video_mode"
+    private const val KEY_SHOW_VIDEO_QUALITY_BUTTON = "show_video_quality_button"
+    private const val KEY_VIDEO_TAP_BORDERLESS = "video_tap_borderless"
     private const val MIN_INLINE_LYRICS_FONT_SCALE = 0.8f
     private const val MAX_INLINE_LYRICS_FONT_SCALE = 1.8f
     private const val KEY_DOLBY_ATMOS = "dolby_atmos"

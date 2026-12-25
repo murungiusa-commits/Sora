@@ -121,7 +121,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.2.115"
+          TAG="v1.2.116"
           APK=$(ls app/build/outputs/apk/prod/release/*armeabi-v7a*.apk | head -1)
           cp "$APK" "$RUNNER_TEMP/sora-armv7-$TAG.apk"
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
@@ -131,7 +131,7 @@ jobs:
               --repo "${{ github.repository }}" \
               --target "${{ github.sha }}" \
               --title "Sora $TAG (armeabi-v7a)" \
-              --notes "What's new in v1.2.115: full-bleed music videos now fade smoothly into the player background with no hard bottom line; inline lyrics keep a fixed two-line height so long lines no longer push the artwork and cause lag; a new Low-end video mode caps video at 360p / 30 fps and turns off blur and animated backgrounds while a video plays; video-to-audio sync now corrects drift with infrequent seeks instead of constant speed changes; opening the player with Reduce animation on now fills the screen instead of showing part of the app behind it; version matches upstream so the update prompt stops. Plus all previous features."
+              --notes "What's new in v1.2.116: music video lag fixes: the video surface is opaque once painted, the moving backdrop is replaced by the static artwork mesh behind borderless video, and no offscreen fade layer is built for the video every frame; video sync now nudges playback rate for small drift and only seeks for large drift, so the picture stops cutting or jumping; the borderless video fade now ends on the exact backdrop colour, matching the artwork fade; long inline lyrics shrink slightly to finish inside the two-line strip instead of ending with dots; you can hide the video quality box in Settings; tap a music video to switch between borderless fade and a framed card, with a Settings switch to turn that gesture on or off. Plus all previous features."
           fi
 
       # Tests run after the APK is built and uploaded, so a known failing test

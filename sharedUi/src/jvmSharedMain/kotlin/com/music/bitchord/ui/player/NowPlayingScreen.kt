@@ -1071,7 +1071,20 @@ fun NowPlayingScreen(
     val fullScreenVideoCrop by PlayerSettings.fullScreenVideoCrop.collectAsStateWithLifecycle()
     val fullScreenVideoControlsAutoHide by PlayerSettings.fullScreenVideoControlsAutoHide.collectAsStateWithLifecycle()
     val showVideoFullscreenButton by PlayerSettings.showVideoFullscreenButton.collectAsStateWithLifecycle()
-    val borderlessVideo by PlayerSettings.borderlessVideo.collectAsStateWithLifecycle()
+    val borderlessVideoSetting by PlayerSettings.borderlessVideo.collectAsStateWithLifecycle()
+    val videoTapTogglesBorderless by PlayerSettings.videoTapTogglesBorderless.collectAsStateWithLifecycle()
+    val showVideoQualityButton by PlayerSettings.showVideoQualityButton.collectAsStateWithLifecycle()
+    // A tap on the video can flip it between borderless fade and a framed card
+    // for this song, without changing the saved setting.
+    var videoTapBorderless by remember { mutableStateOf<Boolean?>(null) }
+    val borderlessVideo = if (videoTapTogglesBorderless) {
+        videoTapBorderless ?: borderlessVideoSetting
+    } else {
+        borderlessVideoSetting
+    }
+    LaunchedEffect(song.videoId, borderlessVideoSetting, videoTapTogglesBorderless) {
+        videoTapBorderless = null
+    }
     val lowEndVideoMode by PlayerSettings.lowEndVideoMode.collectAsStateWithLifecycle()
     val sessionCanvas = rememberCanvasArtwork(song)?.takeUnless { videoMode }
         ?.nowPlayingRendition(fullCanvasWindow)
@@ -2406,6 +2419,7 @@ fun NowPlayingScreen(
                     onRenderedChanged = { videoRendered = it },
                     onExitFullscreen = exitFullscreen,
                     onOpenQuality = { showVideoQuality = true },
+                    showQuality = showVideoQualityButton,
                     autoHideControls = if (fullScreenVideo) fullScreenVideoControlsAutoHide else !inPlaceFullscreen,
                     fit = if (fullScreenVideo) !fullScreenVideoCrop else true,
                     scrubber = {
@@ -2633,6 +2647,7 @@ fun NowPlayingScreen(
                                                     .align(Alignment.TopEnd)
                                                     .padding(8.dp),
                                                 showFullscreen = showVideoFullscreenButton,
+                                                showQuality = showVideoQualityButton,
                                             )
                                         }
                                     }
@@ -2864,9 +2879,15 @@ fun NowPlayingScreen(
                 // have no sleeve for a mesh to carry on from.
                 // The legacy mesh stays behind an animated cover too: the
                 // "animated full screen" setup choice depends on it.
-                val legacyMeshBackdrop = !tabletArtworkBackdrop &&
+                // A full-bleed video sits on the mesh backdrop in every theme:
+                // the mesh is one small texture draw and its first row is the
+                // exact colour the video's seam fade ends on, so the two join
+                // with no line and no animated blur running behind the video.
+                val videoMeshBackdrop = videoFullBleed
+                val legacyMeshBackdrop = !tabletArtworkBackdrop && !videoMeshBackdrop &&
                     (playerTheme == PlayerTheme.LEGACY || !fullBleedArtwork)
-                val artworkMeshBackdrop = !tabletArtworkBackdrop && playerTheme == PlayerTheme.DEFAULT
+                val artworkMeshBackdrop = !tabletArtworkBackdrop &&
+                    (playerTheme == PlayerTheme.DEFAULT || videoMeshBackdrop)
                 val fullArtworkBackdropAlpha by animateFloatAsState(
                     targetValue = if (
                         !legacyMeshBackdrop &&
@@ -3881,7 +3902,7 @@ fun NowPlayingScreen(
                                     clip = true
                                     // The mask below erases part of what this layer
                                     // drew, which it can only do in a buffer of its own.
-                                    compositingStrategy = if (sleeveShown() > 0f) {
+                                    compositingStrategy = if (sleeveShown() > 0f && !(videoFullBleed && videoRendered)) {
                                         CompositingStrategy.Offscreen
                                     } else {
                                         CompositingStrategy.Auto
@@ -3889,8 +3910,16 @@ fun NowPlayingScreen(
                                 }
                                 // The banner dissolves into the backdrop where the
                                 // card's bottom edge would have been, and firms back
-                                // up into that edge as it collapses.
-                                .artworkBottomFade(::sleeveShown, ::stillFadeFraction),
+                                // up into that edge as it collapses. Skipped once a
+                                // full-bleed video covers the still: its own seam fade
+                                // does that job without an offscreen buffer per frame.
+                                .then(
+                                    if (videoFullBleed && videoRendered) {
+                                        Modifier
+                                    } else {
+                                        Modifier.artworkBottomFade(::sleeveShown, ::stillFadeFraction)
+                                    },
+                                ),
                         ) {
                             // Empty state lives on this tile, not the AsyncImage: a
                             // background *and* a painter both trying to fill the same
@@ -4236,7 +4265,30 @@ fun NowPlayingScreen(
                                             shape = dockFrame.cornerShape(sleeveCorner())
                                             clip = true
                                         }
-                                        .artworkBottomFade(::sleeveShown, ::stillFadeFraction),
+                                        .then(
+                                            if (videoTapTogglesBorderless) {
+                                                Modifier.clickable(
+                                                    interactionSource = remember { MutableInteractionSource() },
+                                                    indication = null,
+                                                ) {
+                                                    videoTapBorderless = !borderlessVideo
+                                                }
+                                            } else {
+                                                Modifier
+                                            },
+                                        )
+                                        .then(
+                                            // A full-bleed picture fades with its own
+                                            // seam overlay; a DstIn layer here cannot
+                                            // cut through a TextureView and only makes
+                                            // the compositor copy the whole video into
+                                            // an offscreen buffer every frame.
+                                            if (videoFullBleed && videoRendered) {
+                                                Modifier
+                                            } else {
+                                                Modifier.artworkBottomFade(::sleeveShown, ::stillFadeFraction)
+                                            },
+                                        ),
                                 ) {
                                     MusicVideoSurface(
                                         videoId = song.videoId,
@@ -4265,6 +4317,7 @@ fun NowPlayingScreen(
                                             .align(Alignment.TopEnd)
                                             .padding(8.dp),
                                         showFullscreen = showVideoFullscreenButton,
+                                        showQuality = showVideoQualityButton,
                                     )
                                 }
                             }

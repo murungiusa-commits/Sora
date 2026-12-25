@@ -91,6 +91,8 @@ internal fun FullscreenVideoPlayer(
     autoHideControls: Boolean = true,
     /** Crop to fill (false) or letterbox (true) the video. */
     fit: Boolean = true,
+    /** Whether the quality box shows in the corner. */
+    showQuality: Boolean = true,
 ) {
     HideSystemBars(true)
     var controlsShown by remember { mutableStateOf(true) }
@@ -181,7 +183,12 @@ internal fun FullscreenVideoPlayer(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    VideoCornerControls(fullscreen = true, onToggleFullscreen = onExitFullscreen, onOpenQuality = onOpenQuality)
+                    VideoCornerControls(
+                        fullscreen = true,
+                        onToggleFullscreen = onExitFullscreen,
+                        onOpenQuality = onOpenQuality,
+                        showQuality = showQuality,
+                    )
                 }
                 Box(
                     Modifier
@@ -231,13 +238,14 @@ internal fun VideoCornerControls(
     onOpenQuality: () -> Unit,
     modifier: Modifier = Modifier,
     showFullscreen: Boolean = true,
+    showQuality: Boolean = true,
 ) {
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        VideoQualityBox(onClick = onOpenQuality)
+        if (showQuality) VideoQualityBox(onClick = onOpenQuality)
         if (showFullscreen || fullscreen) Box(
             modifier = Modifier
                 .size(30.dp)

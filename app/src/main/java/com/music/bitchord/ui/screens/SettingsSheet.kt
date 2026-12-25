@@ -291,6 +291,8 @@ fun SettingsScreen(
     val showVideoFullscreenButton by AppSettings.showVideoFullscreenButton.collectAsStateWithLifecycle()
     val borderlessVideo by AppSettings.borderlessVideo.collectAsStateWithLifecycle()
     val lowEndVideoMode by AppSettings.lowEndVideoMode.collectAsStateWithLifecycle()
+    val showVideoQualityButton by AppSettings.showVideoQualityButton.collectAsStateWithLifecycle()
+    val videoTapTogglesBorderless by AppSettings.videoTapTogglesBorderless.collectAsStateWithLifecycle()
     val showMusicVideoPicture by AppSettings.showMusicVideoPicture.collectAsStateWithLifecycle()
     val fullBleedDetailArtwork by AppSettings.fullBleedDetailArtwork.collectAsStateWithLifecycle()
     val showTotalDuration by AppSettings.showTotalDuration.collectAsStateWithLifecycle()
@@ -1615,6 +1617,36 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setBorderlessVideo(!borderlessVideo) },
+                )
+            }
+            val videoTapBorderlessTitle = stringResource(R.string.video_tap_borderless)
+            row(videoTapBorderlessTitle, "video", "tap", "borderless", "border", "gesture") {
+                SettingsRow(
+                    icon = SfIcons.Fullscreen,
+                    title = videoTapBorderlessTitle,
+                    subtitle = stringResource(R.string.video_tap_borderless_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = videoTapTogglesBorderless,
+                            onCheckedChange = AppSettings::setVideoTapTogglesBorderless,
+                        )
+                    },
+                    onClick = { AppSettings.setVideoTapTogglesBorderless(!videoTapTogglesBorderless) },
+                )
+            }
+            val videoQualityButtonTitle = stringResource(R.string.video_quality_button)
+            row(videoQualityButtonTitle, "video", "quality", "button", "badge", "hide") {
+                SettingsRow(
+                    icon = SfIcons.Fullscreen,
+                    title = videoQualityButtonTitle,
+                    subtitle = stringResource(R.string.video_quality_button_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = showVideoQualityButton,
+                            onCheckedChange = AppSettings::setShowVideoQualityButton,
+                        )
+                    },
+                    onClick = { AppSettings.setShowVideoQualityButton(!showVideoQualityButton) },
                 )
             }
             // Listed at every width: the page itself keeps the framed sleeve

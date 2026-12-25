@@ -1670,6 +1670,10 @@
     <string name="show_music_video_picture_subtitle">Play a track\'s music video as its cover art</string>
     <string name="video_fullscreen_button">Full-screen button</string>
     <string name="video_fullscreen_button_subtitle">Show the expand button on music video cards</string>
+    <string name="video_quality_button">Video quality box</string>
+    <string name="video_quality_button_subtitle">Show the quality button in the top corner of a music video</string>
+    <string name="video_tap_borderless">Tap video to switch borderless</string>
+    <string name="video_tap_borderless_subtitle">Tap a video to fade it edge to edge, and tap again to put it back in a frame</string>
     <string name="borderless_video">Borderless video</string>
     <string name="borderless_video_subtitle">Show the video edge to edge like the cover art, fading into the background</string>
     <string name="inline_lyrics_font_size">Inline lyrics size</string>

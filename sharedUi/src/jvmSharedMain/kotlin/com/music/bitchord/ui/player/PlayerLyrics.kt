@@ -112,8 +112,12 @@ import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -124,6 +128,7 @@ import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.playback.PlaybackPosition
@@ -2918,15 +2923,19 @@ private fun CurrentLyricLine(
         label = "stripLyricGlow",
     )
     val stripRtl = isRtl(text)
+    val measurer = rememberTextMeasurer()
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = if (stripRtl) Arrangement.End else Arrangement.Start,
-        modifier = modifier
-            .then(if (glow > 0.01f) Modifier else Modifier.clip(RoundedCornerShape(8.dp)))
-            .clickable(onClick = onClick)
-            .padding(vertical = 4.dp),
-    ) {
+    BoxWithConstraints(modifier = modifier) {
+        val textMaxWidthDp = (maxWidth - if (instrumental) 22.dp else 0.dp).coerceAtLeast(1.dp)
+        val textMaxWidthPx = with(LocalDensity.current) { textMaxWidthDp.roundToPx() }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (stripRtl) Arrangement.End else Arrangement.Start,
+            modifier = Modifier
+                .then(if (glow > 0.01f) Modifier else Modifier.clip(RoundedCornerShape(8.dp)))
+                .clickable(onClick = onClick)
+                .padding(vertical = 4.dp),
+        ) {
         if (instrumental) {
             Icon(
                 imageVector = BitChordIcons.Instrumental,
@@ -2984,11 +2993,22 @@ private fun CurrentLyricLine(
                     if (!itemInstrumental) alpha = lineAlpha()
                 }
             }
+            // Shrink a long line just enough to finish inside the strip's two
+            // lines instead of cutting it off with an ellipsis, so a larger font
+            // still shows every word and the strip keeps its fixed height.
+            val fitVoice = remember(stripStyle, lineText, textMaxWidthPx, measurer) {
+                fitLyricStyle(
+                    measurer = measurer,
+                    text = lineText,
+                    style = voiceStyle(stripStyle, lineText, alignEnd = false, laneLocked = false),
+                    maxWidthPx = textMaxWidthPx,
+                )
+            }
             if (swept != null) {
                 SweptLyricLine(
                     line = swept,
                     clock = clock,
-                    style = voiceStyle(stripStyle, text, alignEnd = false, laneLocked = false),
+                    style = fitVoice,
                     dimAlpha = UNSUNG_ALPHA_STRIP,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -3002,19 +3022,52 @@ private fun CurrentLyricLine(
                 Text(
                     modifier = fading,
                     text = lineText,
-                    style = voiceStyle(
-                        stripStyle.copy(
-                            color = if (itemInstrumental) Color.White.copy(alpha = 0.5f) else Color.White
-                        ),
-                        lineText,
-                        alignEnd = false,
-                        laneLocked = false,
+                    style = fitVoice.copy(
+                        color = if (itemInstrumental) Color.White.copy(alpha = 0.5f) else Color.White,
                     ),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
         }
+        }
+    }
+}
+
+/**
+ * The largest type no bigger than [style] that lets [text] end inside two lines
+ * of [maxWidthPx]. Falls back to the smallest size it tries if even that cannot
+ * fit, so a pathological line is still bounded by the strip.
+ */
+private fun fitLyricStyle(
+    measurer: TextMeasurer,
+    text: String,
+    style: TextStyle,
+    maxWidthPx: Int,
+): TextStyle {
+    if (maxWidthPx <= 0 || text.isEmpty()) return style
+    val baseSize = style.fontSize.value.takeIf { it > 0f && !it.isNaN() } ?: return style
+    val ratio = if (style.lineHeight.isSpecified && style.lineHeight.value > 0f) {
+        style.lineHeight.value / baseSize
+    } else {
+        1.25f
+    }
+    var size = baseSize
+    val minSize = minOf(baseSize, 10f)
+    while (true) {
+        val candidate = style.copy(
+            fontSize = size.sp,
+            lineHeight = (size * ratio).sp,
+        )
+        val result = measurer.measure(
+            text = AnnotatedString(text),
+            style = candidate,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            constraints = Constraints(maxWidth = maxWidthPx),
+        )
+        if (!result.hasVisualOverflow || size <= minSize) return candidate
+        size = (size * 0.92f).coerceAtLeast(minSize)
     }
 }
 

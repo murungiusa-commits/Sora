@@ -293,6 +293,10 @@ interface PlayerSettingsSource {
     val borderlessVideo: StateFlow<Boolean>
     /** Low-end video mode: lower video quality, frame rate and lighter effects. */
     val lowEndVideoMode: StateFlow<Boolean>
+    /** Whether the quality box shows in a music video's corner. */
+    val showVideoQualityButton: StateFlow<Boolean>
+    /** Tap a video to switch borderless fade and framed card. */
+    val videoTapTogglesBorderless: StateFlow<Boolean>
     val showTotalDuration: StateFlow<Boolean>
     val hideSongStatus: StateFlow<Boolean>
     /** Hides the lyrics preview strip on the main and mini player screens. */

@@ -82,14 +82,28 @@ object MusicVideoEngine {
 
     private const val TAG = "MusicVideo"
 
-    /** Past this the picture jumps to the audio. */
-    private const val SEEK_DRIFT_MS = 600L
+    /**
+     * Past this the picture jumps to the audio. Small drift is taken out by
+     * nudging the picture's rate instead, the way a streaming player keeps its
+     * video on the audio clock, so a seek — which makes the picture stall and
+     * skip — is rare instead of every few seconds.
+     */
+    private const val SEEK_DRIFT_MS = 1_200L
 
-    /** Less often than before: every tick is a binder read on the main thread. */
-    private const val SYNC_EVERY_MS = 1_000L
+    /** How small a drift is left alone, so the rate stays steady. */
+    private const val NUDGE_DEADBAND_MS = 120L
+
+    /** Drift in ms that asks for the full rate nudge. */
+    private const val NUDGE_SPAN_MS = 6_000f
+
+    /** The most the picture's rate is bent, up or down, to catch the audio. */
+    private const val NUDGE_LIMIT = 0.06f
+
+    /** Half a second keeps sync tight without heavy main-thread traffic. */
+    private const val SYNC_EVERY_MS = 500L
 
     /** No second seek inside this, while the first is still landing. */
-    private const val SEEK_COOLDOWN_MS = 3_000L
+    private const val SEEK_COOLDOWN_MS = 8_000L
 
     /** Low-end video mode: ceiling height, frame rate and bitrate. */
     private const val LOW_END_HEIGHT = 360
@@ -679,6 +693,13 @@ object MusicVideoEngine {
         val drift = exo.currentPosition - audioPos
         if (abs(drift) > SEEK_DRIFT_MS && now - lastSeekAt > SEEK_COOLDOWN_MS) {
             seek(exo, audioPos + seekLeadMs)
+            setSpeed(exo, speed)
+        } else if (abs(drift) > NUDGE_DEADBAND_MS) {
+            // Ahead of the audio: run a little slower. Behind: a little faster.
+            val adjust = (1f - drift / NUDGE_SPAN_MS).coerceIn(1f - NUDGE_LIMIT, 1f + NUDGE_LIMIT)
+            setSpeed(exo, speed * adjust)
+        } else {
+            setSpeed(exo, speed)
         }
     }
 
@@ -794,14 +815,19 @@ internal fun AndroidMusicVideo(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT,
                     )
-                    // Blend rather than punch a hole: the still art stays
-                    // visible underneath for the length of the fade.
+                    // Blend only while the first frame fades in over the still
+                    // art; once rendered the surface is opaque so the GPU does
+                    // not blend the whole picture with what is behind it every
+                    // frame (a large cost on low-end phones).
                     isOpaque = false
                     this.alpha = 0f
                     view = this
                 }
             },
-            update = { it.alpha = alpha },
+            update = {
+                it.alpha = alpha
+                it.isOpaque = rendered
+            },
             onRelease = { if (view === it) view = null },
             // The picture at its own shape: letterboxed into the bounds, or
             // overflowing them and cropped by the clip above.
