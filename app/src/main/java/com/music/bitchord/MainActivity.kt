@@ -4860,9 +4860,14 @@ private fun BitChordApp(
                     density = sheetDensity,
                     // Already open when the app is the one raising it: its
                     // content is held down, and slid up, by the motion.
-                    initialValue = if (playerSheetMotion.holding) SheetValue.Expanded else SheetValue.Hidden,
+                    initialValue = if (playerSheetMotion.holding || reducePlayerMotion) SheetValue.Expanded else SheetValue.Hidden,
                     confirmValueChange = confirmSheetValue,
                 )
+            }
+            // With "Reduce animation" the app does not drive the sheet, M3 does;
+            // a restored state can still be Hidden, so make sure it opens.
+            LaunchedEffect(reducePlayerMotion) {
+                if (reducePlayerMotion) nowPlayingSheetState.show()
             }
             DisposableEffect(nowPlayingSheetState) {
                 playerSheetMotion.sheet = nowPlayingSheetState

@@ -1779,4 +1779,6 @@
     <string name="inline_lyrics_font_size_subtitle">Text size of the one-line lyrics under the artwork</string>
     <string name="local_loudness_normalization">Local file loudness</string>
     <string name="local_loudness_normalization_subtitle">Normalize local files and downloads using loudness measured on this device</string>
+    <string name="low_end_video_mode">Low-end video mode</string>
+    <string name="low_end_video_mode_subtitle">Caps video at 360p and 30 fps, and turns off blur and animated backgrounds while a video plays</string>
 </resources>

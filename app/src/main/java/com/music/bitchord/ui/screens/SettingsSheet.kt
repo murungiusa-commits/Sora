@@ -290,6 +290,7 @@ fun SettingsScreen(
     val fullScreenVideoControlsAutoHide by AppSettings.fullScreenVideoControlsAutoHide.collectAsStateWithLifecycle()
     val showVideoFullscreenButton by AppSettings.showVideoFullscreenButton.collectAsStateWithLifecycle()
     val borderlessVideo by AppSettings.borderlessVideo.collectAsStateWithLifecycle()
+    val lowEndVideoMode by AppSettings.lowEndVideoMode.collectAsStateWithLifecycle()
     val showMusicVideoPicture by AppSettings.showMusicVideoPicture.collectAsStateWithLifecycle()
     val fullBleedDetailArtwork by AppSettings.fullBleedDetailArtwork.collectAsStateWithLifecycle()
     val showTotalDuration by AppSettings.showTotalDuration.collectAsStateWithLifecycle()
@@ -972,6 +973,21 @@ fun SettingsScreen(
                     subtitle = stringResource(R.string.video_default_quality_subtitle),
                     value = videoDefaultQuality.label(),
                     onClick = { onOpenChoice(SettingsChoiceKind.VIDEO_DEFAULT_QUALITY) },
+                )
+            }
+            val lowEndVideoTitle = stringResource(R.string.low_end_video_mode)
+            row(lowEndVideoTitle, "video", "low", "end", "lag", "performance", "fps", "360p") {
+                SettingsRow(
+                    icon = SfIcons.Fullscreen,
+                    title = lowEndVideoTitle,
+                    subtitle = stringResource(R.string.low_end_video_mode_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = lowEndVideoMode,
+                            onCheckedChange = AppSettings::setLowEndVideoMode,
+                        )
+                    },
+                    onClick = { AppSettings.setLowEndVideoMode(!lowEndVideoMode) },
                 )
             }
             val loudnessSpeakerTitle = stringResource(R.string.loudness_off_on_speaker)

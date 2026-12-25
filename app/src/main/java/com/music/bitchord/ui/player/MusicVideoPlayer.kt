@@ -82,13 +82,19 @@ object MusicVideoEngine {
 
     private const val TAG = "MusicVideo"
 
-    /** Past this the picture jumps to the audio; under it, its rate is nudged. */
-    private const val SEEK_DRIFT_MS = 450L
-    private const val IGNORE_DRIFT_MS = 25L
-    private const val SYNC_EVERY_MS = 250L
+    /** Past this the picture jumps to the audio. */
+    private const val SEEK_DRIFT_MS = 600L
+
+    /** Less often than before: every tick is a binder read on the main thread. */
+    private const val SYNC_EVERY_MS = 1_000L
 
     /** No second seek inside this, while the first is still landing. */
-    private const val SEEK_COOLDOWN_MS = 1_500L
+    private const val SEEK_COOLDOWN_MS = 3_000L
+
+    /** Low-end video mode: ceiling height, frame rate and bitrate. */
+    private const val LOW_END_HEIGHT = 360
+    private const val LOW_END_MAX_FPS = 30
+    private const val LOW_END_MAX_BITRATE = 1_500_000
 
     /** How long the picture outlives its last surface: a rotation, a sheet reopened. */
     private const val RELEASE_GRACE_MS = 4_000L
@@ -163,6 +169,15 @@ object MusicVideoEngine {
         scope.launch {
             AppSettings.videoDefaultQuality.drop(1).collect {
                 if (_quality.value.held != null) return@collect
+                val id = loadedId ?: return@collect
+                streams.remove(id)
+                steppedDown.remove(id)
+                load(id)
+            }
+        }
+        scope.launch {
+            AppSettings.lowEndVideoMode.drop(1).collect {
+                player?.let { applyVideoTuning(it) }
                 val id = loadedId ?: return@collect
                 streams.remove(id)
                 steppedDown.remove(id)
@@ -332,12 +347,30 @@ object MusicVideoEngine {
         .build()
         .apply {
             volume = 0f
-            trackSelectionParameters = trackSelectionParameters.buildUpon()
-                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
-                .build()
+            applyVideoTuning(this)
             addListener(playerListener)
         }
         .also { player = it }
+
+    /**
+     * Track limits for the picture. Low-end video mode asks for at most 30 fps
+     * and a modest bitrate so slow phones spend less time decoding.
+     */
+    private fun applyVideoTuning(exo: ExoPlayer) {
+        val lowEnd = AppSettings.lowEndVideoMode.value
+        exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+            .apply {
+                if (lowEnd) {
+                    setMaxVideoFrameRate(LOW_END_MAX_FPS)
+                    setMaxVideoBitrate(LOW_END_MAX_BITRATE)
+                } else {
+                    setMaxVideoFrameRate(Int.MAX_VALUE)
+                    setMaxVideoBitrate(Int.MAX_VALUE)
+                }
+            }
+            .build()
+    }
 
     /** A paused decoder handed a new surface draws nothing until asked to. */
     private fun repaint() {
@@ -396,7 +429,8 @@ object MusicVideoEngine {
         val auto = if (metered) METERED_HEIGHT else AUTO_HEIGHT
         val requested = _quality.value.held ?: AppSettings.videoDefaultQuality.value.capHeight
         val base = if (requested <= 0) auto else requested
-        return steppedDown[videoId]?.let { minOf(base, it) } ?: base
+        val capped = if (AppSettings.lowEndVideoMode.value) minOf(base, LOW_END_HEIGHT) else base
+        return steppedDown[videoId]?.let { minOf(capped, it) } ?: capped
     }
 
     /** A refusal from googlevideo itself, as opposed to a decoder or network failure. */
@@ -640,15 +674,12 @@ object MusicVideoEngine {
             return
         }
         exo.playWhenReady = true
+        setSpeed(exo, speed)
         if (exo.playbackState == Player.STATE_BUFFERING) return
         val drift = exo.currentPosition - audioPos
-        if (abs(drift) > SEEK_DRIFT_MS) {
-            if (now - lastSeekAt > SEEK_COOLDOWN_MS) seek(exo, audioPos + seekLeadMs)
-            return
+        if (abs(drift) > SEEK_DRIFT_MS && now - lastSeekAt > SEEK_COOLDOWN_MS) {
+            seek(exo, audioPos + seekLeadMs)
         }
-        // Catch up (or wait) over about a second, rather than jumping.
-        val nudge = if (abs(drift) > IGNORE_DRIFT_MS) (-drift / 1000f).coerceIn(-0.1f, 0.1f) else 0f
-        setSpeed(exo, speed * (1f + nudge))
     }
 
     private fun seek(exo: ExoPlayer, positionMs: Long) {

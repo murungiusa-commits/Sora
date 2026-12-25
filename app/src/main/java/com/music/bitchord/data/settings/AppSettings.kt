@@ -807,6 +807,12 @@ object AppSettings {
     val borderlessVideo = MutableStateFlow(false)
 
     /**
+     * Low-end video mode: caps video at 360p and 30 fps, and drops background
+     * blur and animations while a video plays, so slow phones can keep up.
+     */
+    val lowEndVideoMode = MutableStateFlow(false)
+
+    /**
      * The album and playlist page's answer to [fullBleedArtwork]: the sleeve
      * runs edge to edge off the top of the screen and dissolves into the page
      * colour, instead of sitting framed in the middle. Everything under it —
@@ -1438,6 +1444,7 @@ object AppSettings {
         showMusicVideoPicture.value = prefs.getBoolean(KEY_SHOW_MUSIC_VIDEO_PICTURE, true)
         showVideoFullscreenButton.value = prefs.getBoolean(KEY_SHOW_VIDEO_FULLSCREEN_BUTTON, true)
         borderlessVideo.value = prefs.getBoolean(KEY_BORDERLESS_VIDEO, false)
+        lowEndVideoMode.value = prefs.getBoolean(KEY_LOW_END_VIDEO_MODE, false)
         // Full-screen playlist artwork is the default. One-time upgrade so
         // installs that predate it don't stay on the old flat cover.
         if (!prefs.contains("full_bleed_detail_default_v2")) {
@@ -2457,6 +2464,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_BORDERLESS_VIDEO, value).apply()
     }
 
+    fun setLowEndVideoMode(value: Boolean) {
+        lowEndVideoMode.value = value
+        prefs.edit().putBoolean(KEY_LOW_END_VIDEO_MODE, value).apply()
+    }
+
     fun setFullBleedDetailArtwork(value: Boolean) {
         fullBleedDetailArtwork.value = value
         prefs.edit().putBoolean(KEY_FULL_BLEED_DETAIL_ARTWORK, value).apply()
@@ -3096,6 +3108,7 @@ object AppSettings {
     private const val KEY_LOCAL_LOUDNESS_NORMALIZATION = "local_loudness_normalization"
     private const val KEY_INLINE_LYRICS_FONT_SCALE = "inline_lyrics_font_scale"
     private const val KEY_BORDERLESS_VIDEO = "borderless_video"
+    private const val KEY_LOW_END_VIDEO_MODE = "low_end_video_mode"
     private const val MIN_INLINE_LYRICS_FONT_SCALE = 0.8f
     private const val MAX_INLINE_LYRICS_FONT_SCALE = 1.8f
     private const val KEY_DOLBY_ATMOS = "dolby_atmos"

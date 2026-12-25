@@ -628,17 +628,22 @@ internal fun CurrentLyricStrip(
         stripRtl = isRtl(activeText)
     }
 
-    val align: Alignment = if (stripRtl) Alignment.CenterStart else Alignment.CenterStart
+    val align: Alignment = Alignment.CenterStart
+
+    // Always reserve two lyric lines, even when the current line is short, so a
+    // long line wrapping never pushes the title, artwork or video up and down.
+    val inlineScale by PlayerSettings.inlineLyricsFontScale.collectAsStateWithLifecycle()
+    val stripHeight = with(LocalDensity.current) {
+        (STRIP_LINE_HEIGHT * inlineScale * 2).toDp()
+    } + 8.dp
 
     CompositionLocalProvider(LocalLayoutDirection provides if (stripRtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                // The slider's touch target reaches ~13dp above the drawn bar, so
-                // the strip reads as further off it than it is. Nudged down into
-                // that dead space, the same way the timestamps below are pulled
-                // back up into it.
+                .height(stripHeight)
                 .offset(y = 6.dp),
+            contentAlignment = align,
         ) {
             if (lines.isNotEmpty()) {
                 CurrentLyricLine(

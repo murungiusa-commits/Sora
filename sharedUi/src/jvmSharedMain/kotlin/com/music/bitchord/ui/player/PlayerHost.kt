@@ -291,6 +291,8 @@ interface PlayerSettingsSource {
     val showVideoFullscreenButton: StateFlow<Boolean>
     /** Show a music video full-bleed like the cover art instead of in a card. */
     val borderlessVideo: StateFlow<Boolean>
+    /** Low-end video mode: lower video quality, frame rate and lighter effects. */
+    val lowEndVideoMode: StateFlow<Boolean>
     val showTotalDuration: StateFlow<Boolean>
     val hideSongStatus: StateFlow<Boolean>
     /** Hides the lyrics preview strip on the main and mini player screens. */

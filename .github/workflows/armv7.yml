@@ -121,7 +121,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.2.114"
+          TAG="v1.2.115"
           APK=$(ls app/build/outputs/apk/prod/release/*armeabi-v7a*.apk | head -1)
           cp "$APK" "$RUNNER_TEMP/sora-armv7-$TAG.apk"
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
@@ -131,7 +131,7 @@ jobs:
               --repo "${{ github.repository }}" \
               --target "${{ github.sha }}" \
               --title "Sora $TAG (armeabi-v7a)" \
-              --notes "What's new in v1.2.114: music videos now resolve through visionOS and NewPipe fallbacks, decode down the quality ladder when a phone cannot play a tall video, and show their picture only when a frame lands; a new Borderless video setting places the video edge to edge like the cover art with the bottom fade; a new inline lyrics size slider; pressing translate now shows the translation in the one-line inline lyrics until it is turned off; a separate Local file loudness option measures local files and downloads on-device using sampled BS.1770 measurement with float PCM support; streams use the newer InnerTubeX resolver (IPv4 fallback, signed-in first, detailed playability logs); lyrics translate/romanize actions are shown by default; replay saves are branded Musik. Plus all previous features."
+              --notes "What's new in v1.2.115: full-bleed music videos now fade smoothly into the player background with no hard bottom line; inline lyrics keep a fixed two-line height so long lines no longer push the artwork and cause lag; a new Low-end video mode caps video at 360p / 30 fps and turns off blur and animated backgrounds while a video plays; video-to-audio sync now corrects drift with infrequent seeks instead of constant speed changes; opening the player with Reduce animation on now fills the screen instead of showing part of the app behind it; version matches upstream so the update prompt stops. Plus all previous features.""
           fi
 
       # Tests run after the APK is built and uploaded, so a known failing test

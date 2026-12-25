@@ -516,6 +516,40 @@ internal fun ArtworkMeshBackdrop(
     }
 }
 
+/**
+ * The artwork's own bottom edge, drawn over a full-bleed music video so the
+ * picture can dissolve into the mesh backdrop. The mesh's first row is exactly
+ * the row the backdrop starts with at the seam, so fading the video into this
+ * leaves no visible line.
+ */
+@Composable
+internal fun MeshSeamFade(mesh: ArtworkMesh, modifier: Modifier = Modifier) {
+    val faded = remember(mesh) {
+        val image = mesh.image
+        val w = image.width
+        val h = 32
+        val row = IntArray(w)
+        image.readPixels(row, startX = 0, startY = 0, width = w, height = 1)
+        val out = IntArray(w * h)
+        for (y in 0 until h) {
+            val t = y / (h - 1f)
+            val alpha = (t * t * (3f - 2f * t) * 255f).roundToInt().coerceIn(0, 255)
+            val base = y * w
+            for (x in 0 until w) {
+                out[base + x] = (row[x] and 0x00FFFFFF) or (alpha shl 24)
+            }
+        }
+        imageBitmapOf(out, w, h)
+    }
+    Canvas(modifier = modifier) {
+        drawImage(
+            image = faded,
+            dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+            filterQuality = FilterQuality.Low,
+        )
+    }
+}
+
 private data class DrawnMesh(
     var wasDrawn: Boolean = false,
     var base: ArtworkMesh? = null,

@@ -1072,6 +1072,7 @@ fun NowPlayingScreen(
     val fullScreenVideoControlsAutoHide by PlayerSettings.fullScreenVideoControlsAutoHide.collectAsStateWithLifecycle()
     val showVideoFullscreenButton by PlayerSettings.showVideoFullscreenButton.collectAsStateWithLifecycle()
     val borderlessVideo by PlayerSettings.borderlessVideo.collectAsStateWithLifecycle()
+    val lowEndVideoMode by PlayerSettings.lowEndVideoMode.collectAsStateWithLifecycle()
     val sessionCanvas = rememberCanvasArtwork(song)?.takeUnless { videoMode }
         ?.nowPlayingRendition(fullCanvasWindow)
     val coverEntry = remember(song.videoId, song.queueEntryId, queue, queueIndex) {
@@ -2146,6 +2147,17 @@ fun NowPlayingScreen(
     val currentBlurSnapKey = rememberUpdatedState(blurSnapKey)
     val currentBlurIsOutgoing = rememberUpdatedState(coverEntry == blurMix?.outgoing)
     val directBlur = rememberUpdatedState(ambient.direct != null)
+    // The artwork's mesh for the full-bleed video fade: its first row is the
+    // exact colour row the backdrop starts with where the video ends.
+    val videoSeamMesh = if (videoFullBleed) {
+        val seed = ambient.incoming?.mesh
+        val snapKey = rememberAmbientSnapKey(ambient.snapKey(seed != null))
+        val url = remoteArt ?: ambient.incoming?.resolvedUrl
+        val frame = canvasFrame.takeIf { canvasOwnsAmbient }
+        key(coverEntry ?: song.videoId, snapKey) {
+            rememberArtworkMesh(url, frame, ART_PX, seed, ambientCanvasKey)
+        }
+    } else null
     val fullArtworkBlurContent = remember {
         movableContentOf<Modifier> { backdropModifier ->
             key(currentBlurSnapKey.value) {
@@ -2360,7 +2372,9 @@ fun NowPlayingScreen(
     val reportLiveCanvas by rememberUpdatedState(onLiveCanvasChanged)
     LaunchedEffect(spotifyCanvasPresentation) { reportLiveCanvas(spotifyCanvasPresentation) }
     DisposableEffect(Unit) { onDispose { reportLiveCanvas(false) } }
-    val frostOff by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val lowEndVideo by PlayerSettings.lowEndVideoMode.collectAsStateWithLifecycle()
+    val frostOff = PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value ||
+        (videoMode && lowEndVideo)
     val frost = if (frostOff) null else PlayerPlatform.host.rememberPlayerFrost()
     FrostedPlayerFrame(
         modifier = modifier,
@@ -2858,7 +2872,8 @@ fun NowPlayingScreen(
                         !legacyMeshBackdrop &&
                         (tabletArtworkBackdrop || blurAvailable) &&
                         (!spotifyCanvasPresentation || lyricsOpen || queueOpen) &&
-                        (!artworkMeshBackdrop || lyricsOpen || queueOpen)
+                        (!artworkMeshBackdrop || lyricsOpen || queueOpen) &&
+                        !(videoMode && lowEndVideoMode)
                     ) 1f else 0f,
                     animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
                     label = "fullArtworkBackdropCrossfade",
@@ -4229,6 +4244,19 @@ fun NowPlayingScreen(
                                         onRenderedChanged = { videoRendered = it },
                                         modifier = Modifier.fillMaxSize(),
                                     )
+                                    // Compose's DstIn fade cannot cut through the
+                                    // video's TextureView, so a full-bleed video gets
+                                    // the backdrop's own seam row faded in over its
+                                    // bottom edge instead.
+                                    if (videoFullBleed && videoSeamMesh != null) {
+                                        MeshSeamFade(
+                                            mesh = videoSeamMesh,
+                                            modifier = Modifier
+                                                .align(Alignment.BottomCenter)
+                                                .fillMaxWidth()
+                                                .fillMaxHeight(HERO_FADE_FRACTION),
+                                        )
+                                    }
                                     VideoCornerControls(
                                         fullscreen = false,
                                         onToggleFullscreen = enterFullscreen,
