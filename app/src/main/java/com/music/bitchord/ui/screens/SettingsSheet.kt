@@ -287,6 +287,7 @@ fun SettingsScreen(
     val fullScreenVideoCrop by AppSettings.fullScreenVideoCrop.collectAsStateWithLifecycle()
     val fullScreenVideoHeavyFeatures by AppSettings.fullScreenVideoHeavyFeatures.collectAsStateWithLifecycle()
     val fullScreenVideoControlsAutoHide by AppSettings.fullScreenVideoControlsAutoHide.collectAsStateWithLifecycle()
+    val showVideoFullscreenButton by AppSettings.showVideoFullscreenButton.collectAsStateWithLifecycle()
     val showMusicVideoPicture by AppSettings.showMusicVideoPicture.collectAsStateWithLifecycle()
     val fullBleedDetailArtwork by AppSettings.fullBleedDetailArtwork.collectAsStateWithLifecycle()
     val showTotalDuration by AppSettings.showTotalDuration.collectAsStateWithLifecycle()
@@ -1548,6 +1549,21 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setShowMusicVideoPicture(!showMusicVideoPicture) },
+                )
+            }
+            val videoFullscreenButtonTitle = stringResource(R.string.video_fullscreen_button)
+            row(videoFullscreenButtonTitle, "video", "button", "full", "screen") {
+                SettingsRow(
+                    icon = SfIcons.Fullscreen,
+                    title = videoFullscreenButtonTitle,
+                    subtitle = stringResource(R.string.video_fullscreen_button_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = showVideoFullscreenButton,
+                            onCheckedChange = AppSettings::setShowVideoFullscreenButton,
+                        )
+                    },
+                    onClick = { AppSettings.setShowVideoFullscreenButton(!showVideoFullscreenButton) },
                 )
             }
             // Listed at every width: the page itself keeps the framed sleeve

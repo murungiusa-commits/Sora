@@ -1070,6 +1070,7 @@ fun NowPlayingScreen(
     val fullBleedArt by PlayerSettings.fullBleedArtwork.collectAsStateWithLifecycle()
     val fullScreenVideoCrop by PlayerSettings.fullScreenVideoCrop.collectAsStateWithLifecycle()
     val fullScreenVideoControlsAutoHide by PlayerSettings.fullScreenVideoControlsAutoHide.collectAsStateWithLifecycle()
+    val showVideoFullscreenButton by PlayerSettings.showVideoFullscreenButton.collectAsStateWithLifecycle()
     val sessionCanvas = rememberCanvasArtwork(song)?.takeUnless { videoMode }
         ?.nowPlayingRendition(fullCanvasWindow)
     val coverEntry = remember(song.videoId, song.queueEntryId, queue, queueIndex) {
@@ -2613,6 +2614,7 @@ fun NowPlayingScreen(
                                                 modifier = Modifier
                                                     .align(Alignment.TopEnd)
                                                     .padding(8.dp),
+                                                showFullscreen = showVideoFullscreenButton,
                                             )
                                         }
                                     }
@@ -3830,12 +3832,7 @@ fun NowPlayingScreen(
                                         else if (staticCanvasMix) 1f
                                         else if (heroClip != null) 1f - canvasCover.floatValue
                                         else 1f
-                                        ) *
-                                        // A music video has no square sleeve: its
-                                        // picture box stands in, still frame first.
-                                        // The sleeve is only the collapsed header's
-                                        // thumbnail, and what flies to the mini player.
-                                        (if (!videoMode || docking()) 1f else (p() * 2f - 1f).coerceIn(0f, 1f))
+                                        )
                                 }
                                 .graphicsLayer {
                                     val shown = sleeveShown()
@@ -4195,61 +4192,38 @@ fun NowPlayingScreen(
                             )
                         }
 
-                        // The music video, across the player's whole width — the
-                        // same gutters as everything under it — at its own shape,
-                        // centred where the sleeve's square sits. Not the sleeve's
-                        // width: that square is bounded by the screen's height, so
-                        // on a phone it is narrower than the screen. Nor its paused
-                        // shrink: a video doesn't breathe. Put away for the
-                        // collapse into the lyrics or the queue, where the thumbnail
-                        // is the still sleeve, and for the trip to the mini player,
-                        // which takes the picture over.
+                        // The music video sits in the same place and shape as the
+                        // cover art: the card when framed, the full-bleed banner
+                        // when that setting is on, with the art's own bottom fade.
+                        // The still cover stays underneath, so a video that has not
+                        // painted yet shows the art instead of a black box. Put
+                        // away for the collapse and the trip to the mini player.
                         if (videoMode) {
                             WhileShown({ !collapsePastHalf && !docking() }) {
-                                val videoAspect by PlayerPlatform.host.musicVideoAspect
-                                    .collectAsStateWithLifecycle()
-                                val aspect = videoAspect.coerceIn(1f, 2.4f)
                                 Box(
                                     modifier = Modifier
-                                        .offset {
-                                            if (squareVideo) {
-                                                val side = artSize().roundToPx()
-                                                return@offset IntOffset(
-                                                    fromStart(artStart().roundToPx().toFloat(), side.toFloat()).roundToInt(),
-                                                    artTop().roundToPx(),
-                                                )
+                                        .layout { measurable, constraints ->
+                                            val rect = sleeveRect()
+                                            val w = rect.width.roundToInt().coerceAtLeast(1)
+                                            val h = rect.height.roundToInt().coerceAtLeast(1)
+                                            val placeable = measurable.measure(Constraints.fixed(w, h))
+                                            layout(constraints.maxWidth, 0) {
+                                                placeable.place(rect.left.roundToInt(), rect.top.roundToInt())
                                             }
-                                            val height = (boxWidthPx / aspect).roundToInt()
-                                            val centre = (artTop() + artSize() / 2).roundToPx()
-                                            IntOffset(0, centre - height / 2)
-                                        }
-                                        .layout { measurable, _ ->
-                                            val width = if (squareVideo) artSize().roundToPx() else boxWidthPx
-                                            val height = if (squareVideo) width else (boxWidthPx / aspect).roundToInt()
-                                            val placeable = measurable.measure(Constraints.fixed(width, height))
-                                            layout(width, height) { placeable.placeRelative(0, 0) }
                                         }
                                         .graphicsLayer {
                                             alpha = (1f - p() * 2f).coerceIn(0f, 1f)
                                             translationX = swipeSettle.value * (1f - p())
-                                        },
+                                            shape = dockFrame.cornerShape(sleeveCorner())
+                                            clip = true
+                                        }
+                                        .artworkBottomFade(::sleeveShown, ::stillFadeFraction),
                                 ) {
-                                    // Black with a spinner under the picture until
-                                    // its first frame lands.
-                                    if (!videoRendered) {
-                                        VideoLoadingBackdrop(
-                                            Modifier
-                                                .fillMaxSize()
-                                                .clip(RoundedCornerShape(10.dp)),
-                                        )
-                                    }
                                     MusicVideoSurface(
                                         videoId = song.videoId,
-                                        fit = !squareVideo,
+                                        fit = false,
                                         onRenderedChanged = { videoRendered = it },
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .clip(RoundedCornerShape(10.dp)),
+                                        modifier = Modifier.fillMaxSize(),
                                     )
                                     VideoCornerControls(
                                         fullscreen = false,
@@ -4258,6 +4232,7 @@ fun NowPlayingScreen(
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
                                             .padding(8.dp),
+                                        showFullscreen = showVideoFullscreenButton,
                                     )
                                 }
                             }

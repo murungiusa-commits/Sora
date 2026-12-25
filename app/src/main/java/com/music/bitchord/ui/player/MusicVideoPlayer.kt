@@ -214,8 +214,7 @@ object MusicVideoEngine {
 
     private val playerListener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
-            _frameOn.value = top()
-            _shownVideoId.value = loadedId
+            markRendered()
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -223,14 +222,21 @@ object MusicVideoEngine {
             if (width > 0f && videoSize.height > 0) {
                 _aspect.value = width / videoSize.height
                 _quality.value = _quality.value.copy(activeHeight = videoSize.height)
+                // The decoder is configured: let the surface fade in now rather
+                // than waiting for a first-frame callback that may not repeat
+                // when a surface was remounted after the player already rendered.
+                markRendered()
             }
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
-            if (playbackState == Player.STATE_READY && seekStartedAt > 0L) {
-                val took = System.currentTimeMillis() - seekStartedAt
-                seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 1_500L)
-                seekStartedAt = 0L
+            if (playbackState == Player.STATE_READY) {
+                markRendered()
+                if (seekStartedAt > 0L) {
+                    val took = System.currentTimeMillis() - seekStartedAt
+                    seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 1_500L)
+                    seekStartedAt = 0L
+                }
             }
         }
 
@@ -323,6 +329,14 @@ object MusicVideoEngine {
             addListener(playerListener)
         }
         .also { player = it }
+
+    /** Marks the front surface as showing [loadedId], once the player has a picture. */
+    private fun markRendered() {
+        val surface = top() ?: return
+        if (loadedId == null) return
+        if (_frameOn.value !== surface) _frameOn.value = surface
+        if (_shownVideoId.value != loadedId) _shownVideoId.value = loadedId
+    }
 
     /** A paused decoder handed a new surface draws nothing until asked to. */
     private fun repaint() {

@@ -1701,4 +1701,6 @@
     <string name="full_screen_video_controls_auto_hide">Auto-hide controls</string>
     <string name="show_music_video_picture">Show music videos</string>
     <string name="show_music_video_picture_subtitle">Play a track\'s music video as its cover art</string>
+    <string name="video_fullscreen_button">Full-screen button</string>
+    <string name="video_fullscreen_button_subtitle">Show the expand button on music video cards</string>
 </resources>

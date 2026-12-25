@@ -287,6 +287,8 @@ interface PlayerSettingsSource {
     val fullScreenVideoCrop: StateFlow<Boolean>
     val fullScreenVideoHeavyFeatures: StateFlow<Boolean>
     val fullScreenVideoControlsAutoHide: StateFlow<Boolean>
+    /** Whether the full-screen button shows on a music video card. */
+    val showVideoFullscreenButton: StateFlow<Boolean>
     val showTotalDuration: StateFlow<Boolean>
     val hideSongStatus: StateFlow<Boolean>
     /** Hides the lyrics preview strip on the main and mini player screens. */

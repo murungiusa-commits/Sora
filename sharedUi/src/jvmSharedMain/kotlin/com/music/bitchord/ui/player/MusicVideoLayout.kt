@@ -112,8 +112,16 @@ internal fun FullscreenVideoPlayer(
                 indication = null,
             ) { controlsShown = !controlsShown },
     ) {
-        // Black with a spinner until the picture's first frame lands.
-        if (!rendered) VideoLoadingBackdrop(Modifier.fillMaxSize())
+        // The cover art until the picture's first frame lands, so a slow or
+        // failed video never shows a bare black screen.
+        if (!rendered) {
+            AsyncImage(
+                model = artRequest,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         MusicVideoSurface(
             videoId = song.videoId,
             fit = fit,
@@ -222,6 +230,7 @@ internal fun VideoCornerControls(
     onToggleFullscreen: () -> Unit,
     onOpenQuality: () -> Unit,
     modifier: Modifier = Modifier,
+    showFullscreen: Boolean = true,
 ) {
     Row(
         modifier = modifier,
@@ -229,7 +238,7 @@ internal fun VideoCornerControls(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         VideoQualityBox(onClick = onOpenQuality)
-        Box(
+        if (showFullscreen || fullscreen) Box(
             modifier = Modifier
                 .size(30.dp)
                 .clip(RoundedCornerShape(8.dp))

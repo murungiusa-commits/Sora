@@ -121,7 +121,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.2.112"
+          TAG="v1.2.113"
           APK=$(ls app/build/outputs/apk/prod/release/*armeabi-v7a*.apk | head -1)
           cp "$APK" "$RUNNER_TEMP/sora-armv7-$TAG.apk"
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
@@ -131,7 +131,7 @@ jobs:
               --repo "${{ github.repository }}" \
               --target "${{ github.sha }}" \
               --title "Sora $TAG (armeabi-v7a)" \
-              --notes "What's new in v1.2.112: loudness normalization now works on local, downloaded and streaming music (fixed on-device measurement not running for tracks without a cached local URI). Plus all previous features."
+              --notes "What's new in v1.2.113: music videos now render and sit in the same place as the cover art with the same bottom fade (no more black boxes), full-screen video falls back to cover art until the picture loads, a new setting controls whether the full-screen button shows on video cards, long lyric lines wrap instead of being cut off, and the arrow next to lyrics is removed. Plus all previous features."
           fi
 
       # Tests run after the APK is built and uploaded, so a known failing test
