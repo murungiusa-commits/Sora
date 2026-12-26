@@ -99,29 +99,51 @@ def tap(x, y):
     time.sleep(1.0)
 
 
+def debug(msg):
+    line = f"{time.strftime('%H:%M:%S')} {msg}"
+    print(line, flush=True)
+    with open(os.path.join(OUT, "capture-debug.txt"), "a", encoding="utf-8") as f:
+        f.write(line + "\n")
+
+
+def valid_png(path):
+    try:
+        if os.path.getsize(path) < 1000:
+            return False
+        with open(path, "rb") as f:
+            return f.read(8) == b"\x89PNG\r\n\x1a\n"
+    except OSError:
+        return False
+
+
 def shot(name):
     """Capture the screen, retrying until a real PNG comes back."""
-    for attempt in range(4):
+    local = os.path.join(OUT, name)
+    for attempt in range(3):
+        if os.path.exists(local):
+            os.remove(local)
         sh(["adb", "shell", "rm", "-f", "/sdcard/shot.png"], check=False)
-        sh(["adb", "shell", "screencap", "-p", "/sdcard/shot.png"], check=False)
-        p = subprocess.run(["adb", "exec-out", "cat", "/sdcard/shot.png"], capture_output=True)
-        data = p.stdout
-        if data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) > 1000:
-            with open(os.path.join(OUT, name), "wb") as f:
-                f.write(data)
-            print("saved", name, len(data), flush=True)
+        p = subprocess.run(
+            ["adb", "shell", "screencap", "-p", "/sdcard/shot.png"], capture_output=True
+        )
+        debug(f"screencap shell attempt={attempt} rc={p.returncode} out={p.stdout[:200]!r} err={p.stderr[:200]!r}")
+        ls = subprocess.run(["adb", "shell", "ls", "-l", "/sdcard/shot.png"], capture_output=True, text=True)
+        debug(f"screencap ls rc={ls.returncode} out={ls.stdout.strip()!r} err={ls.stderr.strip()!r}")
+        pull = subprocess.run(["adb", "pull", "/sdcard/shot.png", local], capture_output=True, text=True)
+        debug(f"screencap pull rc={pull.returncode} out={pull.stdout.strip()!r} err={pull.stderr.strip()!r}")
+        if valid_png(local):
+            debug(f"saved {name} {os.path.getsize(local)}")
             return True
-        # Fallback: plain exec-out capture.
+        # Fallback: binary stdout capture.
         p = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True)
-        data = p.stdout
-        if data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) > 1000:
-            with open(os.path.join(OUT, name), "wb") as f:
-                f.write(data)
-            print("saved", name, len(data), flush=True)
+        debug(f"screencap exec-out rc={p.returncode} len={len(p.stdout)} err={p.stderr[:200]!r}")
+        if p.stdout[:8] == b"\x89PNG\r\n\x1a\n" and len(p.stdout) > 1000:
+            with open(local, "wb") as f:
+                f.write(p.stdout)
+            debug(f"saved {name} {len(p.stdout)} via exec-out")
             return True
-        print("screencap retry", attempt, "len", len(data), "err", p.stderr[:120], flush=True)
         time.sleep(2)
-    print("screencap failed for", name, flush=True)
+    debug(f"screencap FAILED for {name}")
     return False
 
 
@@ -153,8 +175,14 @@ def back(times=1):
 
 waken()
 # The app was started by the workflow; give it time to draw the first screen.
-wait_for_text(["Search", "Home", "Settings"], timeout=90)
+dev = sh(["adb", "devices"], check=False)
+debug(f"adb devices: {dev.stdout.strip()!r} {dev.stderr.strip()!r}")
+wm = sh(["adb", "shell", "wm", "size"], check=False)
+debug(f"wm size: {wm.stdout.strip()!r} {wm.stderr.strip()!r}")
+ready = wait_for_text(["Search", "Home", "Settings"], timeout=90)
+debug(f"app ready: {ready}")
 dismiss_dialogs()
+dump("ui-initial.xml")
 shot("01-home.png")
 
 # Settings, then turn on Borderless video so the fade can be seen.

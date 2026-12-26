@@ -127,7 +127,7 @@ jobs:
           adb shell am start -W -n com.kisetsu.pro.dev/com.music.bitchord.MainActivity || true
           sleep 25
           adb shell dumpsys activity activities | grep -i kisetsu | head -5 || true
-          python3 .github/ui_shots.py || true
+          python3 .github/ui_shots.py 2>&1 | tee screens/ui-shots.log || true
           sleep 5
           kill $LOGCAT_PID 2>/dev/null || true
           wait $LOGCAT_PID 2>/dev/null || true
@@ -156,12 +156,12 @@ jobs:
       - name: Publish screenshots branch
         if: always()
         run: |
-          if ! find screens -maxdepth 1 -name '*.png' -size +0c | grep -q .; then
-            echo "No non-empty screenshots to publish"
+          if ! ls screens/* >/dev/null 2>&1; then
+            echo "Nothing to publish"
             exit 0
           fi
-          echo "Screenshots:"
-          ls -la screens/*.png
+          echo "Screenshots and logs:"
+          ls -la screens
           mkdir -p /tmp/shots && cp -r screens /tmp/shots/
           git config user.email "sora-ci@users.noreply.github.com"
           git config user.name "Sora CI"
