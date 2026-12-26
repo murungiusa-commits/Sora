@@ -1,0 +1,16 @@
+14:20:12 adb devices: 'List of devices attached\nemulator-5554\toffline' ''
+14:20:12 wm size: '' 'adb: device offline'
+14:21:42 app ready: False
+14:22:09 screencap shell attempt=0 rc=1 out=b'' err=b'adb: no devices/emulators found\n'
+14:22:09 screencap ls rc=1 out='' err='adb: no devices/emulators found'
+14:22:09 screencap pull rc=1 out='' err='adb: error: failed to get feature set: no devices/emulators found'
+14:22:09 screencap exec-out rc=255 len=0 err=b'error: no devices/emulators found\n'
+14:22:11 screencap shell attempt=1 rc=1 out=b'' err=b'adb: no devices/emulators found\n'
+14:22:11 screencap ls rc=1 out='' err='adb: no devices/emulators found'
+14:22:11 screencap pull rc=1 out='' err='adb: error: failed to get feature set: no devices/emulators found'
+14:22:11 screencap exec-out rc=255 len=0 err=b'error: no devices/emulators found\n'
+14:22:13 screencap shell attempt=2 rc=1 out=b'' err=b'adb: no devices/emulators found\n'
+14:22:13 screencap ls rc=1 out='' err='adb: no devices/emulators found'
+14:22:13 screencap pull rc=1 out='' err='adb: error: failed to get feature set: no devices/emulators found'
+14:22:13 screencap exec-out rc=255 len=0 err=b'error: no devices/emulators found\n'
+14:22:15 screencap FAILED for 01-home.png
