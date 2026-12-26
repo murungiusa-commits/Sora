@@ -68,7 +68,7 @@ jobs:
           set +e
           echo no | avdmanager create avd -n test -k "system-images;android-34;default;x86_64" -d pixel_6 --force
           nohup emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect -feature -Vulkan -accel on -memory 2048 -cores 2 -no-metrics \
+            -gpu guest -accel on -memory 2048 -cores 2 -no-metrics \
             > screens/emulator.log 2>&1 &
           echo $! > /tmp/emu.pid
           timeout 300 adb wait-for-device
