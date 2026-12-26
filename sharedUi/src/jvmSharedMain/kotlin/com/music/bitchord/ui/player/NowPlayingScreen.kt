@@ -4299,8 +4299,10 @@ fun NowPlayingScreen(
                                     // Compose's DstIn fade cannot cut through the
                                     // video's TextureView, so a full-bleed video gets
                                     // the backdrop's own seam row faded in over its
-                                    // bottom edge instead.
-                                    if (videoFullBleed && videoSeamMesh != null) {
+                                    // bottom edge instead. A null mesh still fades
+                                    // into the backdrop's fallback colour, so no hard
+                                    // or black band shows while the mesh is loading.
+                                    if (videoFullBleed) {
                                         val seamFraction = if (playerBounds.height > 0) {
                                             (with(density) { heroHeight.toPx() } / playerBounds.height)
                                                 .coerceIn(0f, 1f)

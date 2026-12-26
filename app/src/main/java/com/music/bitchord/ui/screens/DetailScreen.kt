@@ -164,6 +164,7 @@ import com.music.bitchord.data.model.playingRowMatcher
 import com.music.bitchord.data.model.withoutVideos
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.DownloadedBadge
+import com.music.bitchord.ui.components.VideoBadge
 import com.music.bitchord.ui.components.ExplicitSongTitle
 import com.music.bitchord.ui.components.LIBRARY_GRID_SPACING
 import com.music.bitchord.ui.components.MessageState
@@ -2193,6 +2194,7 @@ private fun CompactSongRow(
                     .background(palette.elevated),
             )
             if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
+            if (song.isVideo) VideoBadge(Modifier.align(Alignment.BottomStart).padding(3.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -2257,6 +2259,7 @@ private fun SuggestedSongRow(
                     .background(palette.elevated),
             )
             if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
+            if (song.isVideo) VideoBadge(Modifier.align(Alignment.BottomStart).padding(3.dp))
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {

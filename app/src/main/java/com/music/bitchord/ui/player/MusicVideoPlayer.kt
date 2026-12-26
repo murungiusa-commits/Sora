@@ -148,6 +148,14 @@ object MusicVideoEngine {
     private var loadJob: Job? = null
     private var syncJob: Job? = null
     private var releaseJob: Job? = null
+
+    /** Resolves the current track's picture before its surface asks for it. */
+    private var preloadJob: Job? = null
+    private var preloadId: String? = null
+
+    /** Resolves the next queue track's picture while the current one plays. */
+    private var nextPrefetchJob: Job? = null
+    private var nextPrefetchId: String? = null
     private var lastSeekAt = 0L
     private var seekStartedAt = 0L
 
@@ -428,18 +436,84 @@ object MusicVideoEngine {
     }
 
     private fun refresh() {
-        val song = if (surfaces.isEmpty()) null else wanted()
-        if (song == null) {
+        val song = wanted()
+        if (surfaces.isEmpty()) {
             // The picture is kept through the grace period after its last
             // surface goes; a track change to one with none drops it now.
-            if (surfaces.isNotEmpty() || wanted()?.videoId != loadedId) unload()
+            // Either way the stream is resolved in the background so the
+            // picture starts as soon as a surface comes back.
+            if (song == null || song.videoId != loadedId) unload()
+            song?.let(::prefetch)
             return
         }
+        if (song == null) {
+            unload()
+            return
+        }
+        prefetchNext()
         if (song.videoId == loadedId && song.localUri == loadedLocalUri) {
             startSync()
             return
         }
         load(song)
+    }
+
+    /** Local video that needs no network resolution. */
+    private fun isLocalVideo(song: Song): Boolean =
+        song.localUri != null && song.isVideo &&
+            (song.videoId.startsWith("content://") || song.videoId.startsWith("file://") ||
+                song.videoId.startsWith("local-video:"))
+
+    /** Warms the resolved stream for [song] so its first frame can come sooner. */
+    private fun prefetch(song: Song) {
+        if (isLocalVideo(song)) return
+        val videoId = song.videoId
+        if (videoId in noPicture) return
+        val cap = capFor(videoId)
+        if (cachedStream(videoId, cap) != null) return
+        if (preloadId == videoId && preloadJob?.isActive == true) return
+        preloadJob?.cancel()
+        preloadId = videoId
+        preloadJob = scope.launch {
+            try {
+                val stream = resolve(videoId, cap)
+                if (stream != null && stream.aspect >= MIN_VIDEO_ASPECT && videoId !in noPicture) {
+                    streams[videoId] = Triple(stream, cap, System.currentTimeMillis())
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                TrackLog.d(TAG, "video: prefetch skipped: ${e.message}", about = videoId)
+            }
+        }
+    }
+
+    /** Warms the picture of the track after the current one, so a skip starts together. */
+    private fun prefetchNext() {
+        val ctrl = controller ?: return
+        val index = ctrl.currentMediaItemIndex
+        if (index < 0 || index + 1 >= ctrl.mediaItemCount) return
+        val next = runCatching { ctrl.getMediaItemAt(index + 1).toSong() }.getOrNull() ?: return
+        if (!next.isVideo || isLocalVideo(next) || next.videoId in noPicture) return
+        if (!MusicOnlyPlayback.showsPicture(next.videoId)) return
+        val videoId = next.videoId
+        val cap = capFor(videoId)
+        if (cachedStream(videoId, cap) != null) return
+        if (nextPrefetchId == videoId && nextPrefetchJob?.isActive == true) return
+        nextPrefetchJob?.cancel()
+        nextPrefetchId = videoId
+        nextPrefetchJob = scope.launch {
+            try {
+                val stream = resolve(videoId, cap)
+                if (stream != null && stream.aspect >= MIN_VIDEO_ASPECT) {
+                    streams[videoId] = Triple(stream, cap, System.currentTimeMillis())
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                TrackLog.d(TAG, "video: next prefetch skipped: ${e.message}", about = videoId)
+            }
+        }
     }
 
     /**
@@ -704,6 +778,8 @@ object MusicVideoEngine {
         loadedLocalUri = null
         loadedProfile = null
         pendingAlign = false
+        // A new video may have another shape; do not keep the last one's box.
+        _aspect.value = 16f / 9f
         _shownVideoId.value = null
         _frameOn.value = null
         _quality.value = _quality.value.copy(heights = emptyList(), activeHeight = null)

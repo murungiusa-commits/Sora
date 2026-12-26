@@ -189,6 +189,11 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // What's already saved to Downloads, so the song menu can say so
         // without a media-store query per row.
         Downloads.init(this)
+        // Older builds saved downloads in app storage or Music/BitChord. Copy
+        // them into Music/Sora once so every download lands where the app says.
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching { Downloads.migrateLegacyDownloads(applicationContext) }
+        }
         // After both of the things a check reads: the setting and the record.
         PlaylistSync.init(this)
         // Before anything could run a scheduled backup: its worker reads the

@@ -533,7 +533,7 @@ internal fun backdropScrimAt(fraction: Float): Float =
 
 @Composable
 internal fun MeshSeamFade(
-    mesh: ArtworkMesh,
+    mesh: ArtworkMesh?,
     modifier: Modifier = Modifier,
     /**
      * How dark the backdrop is at the seam, from its own scrim. The fade ends on
@@ -543,6 +543,27 @@ internal fun MeshSeamFade(
      */
     scrimAtSeam: Float = BACKDROP_SCRIM_TOP_ALPHA,
 ) {
+    // Until the artwork's mesh has been read, fade into the same fallback the
+    // backdrop paints, so the video's bottom edge is never left as a hard or
+    // black line while the mesh is still loading.
+    if (mesh == null) {
+        val darken = 1f - scrimAtSeam.coerceIn(0f, 1f)
+        val floor = Color(
+            red = (0x12 * darken) / 255f,
+            green = (0x12 * darken) / 255f,
+            blue = (0x12 * darken) / 255f,
+            alpha = 1f,
+        )
+        Canvas(modifier = modifier) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    1f to floor,
+                ),
+            )
+        }
+        return
+    }
     val faded = remember(mesh, scrimAtSeam) {
         val image = mesh.image
         val w = image.width

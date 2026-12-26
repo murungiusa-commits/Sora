@@ -369,11 +369,16 @@ object LocalMediaRepository {
         val extension = fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)
         if (extension !in localVideoExtensions) return false
         if (treeUri.isNotBlank() && !isInFolder(path, chosen)) return false
-        val normalized = path?.replace('\\', '/')?.lowercase(Locale.ROOT) ?: return true
+        val normalized = path?.replace('\\', '/')?.lowercase(Locale.ROOT) ?: return treeUri.isNotBlank()
         if (nonMusicPathSegments.any(normalized::contains)) return false
-        // Camera recordings and messaging-app clips are not music videos.
-        if (normalized.contains("/dcim/") || normalized.contains("/camera/") ||
-            normalized.contains("/telegram/") || normalized.contains("/android/data/")) return false
+        // Without a chosen folder, only videos in the device's Music folder are
+        // treated as music videos. Files in Movies, Downloads and elsewhere are
+        // left alone unless the listener picks that folder explicitly.
+        if (treeUri.isBlank() && !normalized.contains("/music/")) return false
+        // Camera recordings, films and messaging-app clips are not music videos.
+        if (normalized.contains("/movies/") || normalized.contains("/dcim/") ||
+            normalized.contains("/camera/") || normalized.contains("/telegram/") ||
+            normalized.contains("/android/data/")) return false
         return true
     }
 

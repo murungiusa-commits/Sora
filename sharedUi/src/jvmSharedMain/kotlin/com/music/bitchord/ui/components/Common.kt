@@ -181,6 +181,40 @@ object VideoThumbnails {
     var square by mutableStateOf(false)
 }
 
+/**
+ * The "this is a video" mark laid over a music video's thumbnail: a dark pill
+ * with a play triangle and the word VIDEO, so a video row is told apart from a
+ * plain song at a glance however small the artwork is.
+ */
+@Composable
+fun VideoBadge(modifier: Modifier = Modifier, compact: Boolean = false) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(Color.Black.copy(alpha = 0.72f))
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.PlayArrow,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(10.dp),
+        )
+        if (!compact) {
+            Spacer(Modifier.width(1.dp))
+            Text(
+                text = "VIDEO",
+                color = Color.White,
+                fontSize = 8.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.2.sp,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
 /** Share of the row a page of tracks takes, so the next page peeks in past it. */
 private const val TRACK_COLUMN_FRACTION = 0.88f
 
@@ -599,6 +633,9 @@ private fun SongRowContent(
                 )
                 if (searchPlayingStyle && isCurrent && isPlaying) {
                     SearchPlayingBars(Modifier.align(Alignment.Center))
+                }
+                if (song.isVideo) {
+                    VideoBadge(Modifier.align(Alignment.BottomStart).padding(3.dp))
                 }
             }
         }

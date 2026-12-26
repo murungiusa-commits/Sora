@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
 import com.music.bitchord.data.DebugLog as Log
 import androidx.core.content.ContextCompat
 import com.music.bitchord.data.innertube.StreamResolver
@@ -1511,6 +1512,87 @@ object Downloads {
     internal fun estimatedKbps(totalBytes: Long?, durationSec: Int?): Int? {
         if (totalBytes == null || durationSec == null || durationSec <= 0) return null
         return (totalBytes * 8 / 1000 / durationSec).toInt().takeIf { it > 0 }
+    }
+
+    /**
+     * Moves downloads saved by older builds into the shared Music/Sora folder.
+     *
+     * Records pointing at an app-private copy or the old Music/BitChord folder
+     * are copied into Music/Sora and re-recorded there. A record whose file is
+     * gone is forgotten so the track can be downloaded again.
+     */
+    suspend fun migrateLegacyDownloads(context: Context) = withContext(Dispatchers.IO) {
+        val entries = _saved.value.toMap()
+        for ((id, uriString) in entries) {
+            val uri = runCatching { uriString.toUri() }.getOrNull() ?: continue
+            if (DownloadStore.isInSharedFolder(context, uri)) continue
+            val meta = _savedMetadata.value[id]
+            if (!DownloadStore.exists(context, uri)) {
+                Log.d(TAG, "legacy download $id is gone; forgetting it")
+                forget(id)
+                continue
+            }
+            val oldName = DownloadStore.displayNameOf(context, uri)
+            val extension = oldName?.substringAfterLast('.', "")
+                ?.lowercase(Locale.ROOT)
+                ?.takeIf { it.isNotBlank() && it.length <= 5 }
+                ?: "m4a"
+            val song = Song(
+                videoId = id,
+                title = meta?.title ?: oldName?.substringBeforeLast('.') ?: id,
+                artist = meta?.artist ?: "Unknown Artist",
+                thumbnailUrl = meta?.thumbnailUrl,
+                durationText = meta?.durationText,
+                albumName = meta?.albumName,
+            )
+            val name = DownloadStore.fileNameFor(song, extension)
+            val already = DownloadStore.existing(context, name)
+            if (already != null) {
+                remember(song, song, already, meta?.downloadFormat, meta?.thumbnailUrl)
+                deleteLegacyCopy(context, uri)
+                continue
+            }
+            val pending = runCatching {
+                DownloadStore.begin(context, name, DownloadStore.mimeTypeFor(extension))
+            }.getOrNull() ?: continue
+            val moved = runCatching {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    pending.openStream().use { output -> input.copyTo(output) }
+                } ?: error("Could not read $uriString")
+                val newUri = pending.commit()
+                remember(song, song, newUri, meta?.downloadFormat, meta?.thumbnailUrl)
+                Log.d(TAG, "moved download $id into ${DownloadStore.FOLDER}/$name")
+                true
+            }.getOrElse { cause ->
+                Log.w(TAG, "could not move download $id into Music/${DownloadStore.FOLDER}: ${cause.message}")
+                pending.abort()
+                false
+            }
+            if (moved) deleteLegacyCopy(context, uri)
+        }
+    }
+
+    /** Removes the old app-private or Music/BitChord copy after it has been moved. */
+    private fun deleteLegacyCopy(context: Context, uri: Uri) {
+        runCatching {
+            if (uri.scheme == "file") {
+                val file = uri.path?.let(::File) ?: return@runCatching
+                val private = file.absolutePath.startsWith(context.filesDir.absolutePath)
+                val oldFolder = file.parentFile?.name.equals("BitChord", ignoreCase = true)
+                if (private || oldFolder) file.delete()
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val relative = context.contentResolver.query(
+                    uri,
+                    arrayOf(android.provider.MediaStore.MediaColumns.RELATIVE_PATH),
+                    null,
+                    null,
+                    null,
+                )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                if (relative?.contains("BitChord", ignoreCase = true) == true) {
+                    context.contentResolver.delete(uri, null, null)
+                }
+            }
+        }
     }
 
     /** Back to "not downloaded" — used for success, where [saved] takes over, and for cancellation. */

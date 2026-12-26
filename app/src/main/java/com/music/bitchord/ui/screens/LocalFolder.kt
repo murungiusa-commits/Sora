@@ -87,6 +87,7 @@ import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.ROW_DIVIDER_INSET
 import com.music.bitchord.ui.components.SearchPlayingBars
 import com.music.bitchord.ui.components.SongRow
+import com.music.bitchord.ui.components.VideoBadge
 import com.music.bitchord.ui.components.longPressMenuClickable
 import com.music.bitchord.ui.components.rememberRemoteArtworkUrl
 import com.music.bitchord.ui.components.thumbnailBorder
@@ -147,6 +148,12 @@ class LocalFolder(
     val playlists: List<LocalGroup> = emptyList(),
     /** Puts "New playlist" at the head of the Playlists tab. */
     val onCreatePlaylist: (() -> Unit)? = null,
+    /** Local Music only: the chosen folder's name, or null when every folder is read. */
+    val localMusicFolderLabel: String? = null,
+    /** Local Music only: opens the folder picker for the music folder to scan. */
+    val onPickLocalMusicFolder: (() -> Unit)? = null,
+    /** Local Music only: goes back to reading every folder. */
+    val onClearLocalMusicFolder: (() -> Unit)? = null,
 )
 
 enum class LocalFolderTab {
@@ -270,6 +277,49 @@ internal fun LazyListScope.localFolderItems(
     onSongSwipe: (Song) -> Unit,
 ) {
     val tabs = folder.tabs
+    folder.onPickLocalMusicFolder?.let { pick ->
+        item(key = "folder-picker") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = PAGE_GUTTER, vertical = 4.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = pick)
+                    .padding(horizontal = 4.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Rounded.Folder,
+                    contentDescription = null,
+                    tint = palette.accent,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.local_music_folder),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = palette.onBackground,
+                    )
+                    Text(
+                        text = folder.localMusicFolderLabel ?: stringResource(R.string.all_audio_folders),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.onBackgroundVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                folder.onClearLocalMusicFolder?.let { clear ->
+                    if (folder.localMusicFolderLabel != null) {
+                        TextButton(onClick = clear) {
+                            Text(stringResource(R.string.use_all_audio_folders))
+                        }
+                    }
+                }
+            }
+            FolderDivider(palette)
+        }
+    }
     item(key = "folder-tabs") {
         SegmentedControl(
             options = tabs.map { it.label() },
@@ -525,6 +575,7 @@ private fun SongGridCard(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
+            if (song.isVideo) VideoBadge(Modifier.align(Alignment.BottomStart).padding(4.dp))
             if (isCurrent && isPlaying) {
                 SearchPlayingBars(Modifier.align(Alignment.Center))
             } else if (isCurrent) {

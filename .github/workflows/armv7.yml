@@ -121,7 +121,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.2.117"
+          TAG="v1.2.118"
           APK=$(ls app/build/outputs/apk/prod/release/*armeabi-v7a*.apk | head -1)
           cp "$APK" "$RUNNER_TEMP/sora-armv7-$TAG.apk"
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
@@ -131,7 +131,7 @@ jobs:
               --repo "${{ github.repository }}" \
               --target "${{ github.sha }}" \
               --title "Sora $TAG (armeabi-v7a)" \
-              --notes "What's new in v1.2.117: the borderless video fade now darkens with the same scrim as the artwork backdrop, so it blends into the backdrop with no black band or hard line; video now aligns to the first rendered frame, so the picture starts with the audio instead of many seconds later; long inline lyrics shrink and clip inside the strip instead of showing dots; search restores the Videos tab and the All tab now shows both songs and music videos; local loudness normalization is enabled by default, measures files without trusting a catalogue estimate, and works on more containers, including on phone speakers; downloads always save to Music/Sora and never to app-private storage; storage and media permission is requested on first launch, including video access; local music videos appear in Local Music and play with lyrics; Settings has an Import lyrics row to load your own .lrc or .txt file for the playing song, for local, downloaded and online tracks. Plus all previous features."
+              --notes "What's new in v1.2.118: the borderless video fade now always ends in the backdrop colour, with a fallback while the artwork mesh loads, so no black band or hard line shows under the zoomed video; the video card no longer keeps the previous video's shape; music video pictures are resolved ahead of time (current track and the next one) so the picture starts closer to the audio; every music video row and card now shows a small VIDEO badge with a play triangle; downloads always go to Music/Sora, the saved message now says Music/Sora, and older downloads kept in app storage or Music/BitChord are moved into Music/Sora on launch; Local Music has a music folder row at the top to choose the folder (and clear it), and without a chosen folder only videos inside Music are shown, not films or recordings from other folders. Plus all previous features."
           fi
 
       # Tests run after the APK is built and uploaded, so a known failing test

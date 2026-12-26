@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import com.music.bitchord.data.DebugLog as Log
 import com.music.bitchord.data.settings.AppSettings
 import androidx.annotation.RequiresApi
@@ -303,5 +304,45 @@ object DownloadStore {
         File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), FOLDER),
         name,
     )
+
+    /** The MIME type MediaStore should be told for an existing file's extension. */
+    fun mimeTypeFor(extension: String): String = when (extension.lowercase(Locale.ROOT)) {
+        "flac" -> "audio/flac"
+        "wav" -> "audio/x-wav"
+        "mp3" -> "audio/mpeg"
+        "ogg", "opus" -> "audio/ogg"
+        "aac", "m4a", "mp4" -> "audio/mp4"
+        else -> "audio/mp4"
+    }
+
+    /** The file name a saved uri carries, for moving a legacy download into Music/Sora. */
+    fun displayNameOf(context: Context, uri: Uri): String? = runCatching {
+        if (uri.scheme == "file") return@runCatching uri.path?.let { File(it).name }
+        context.contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null,
+        )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+    }.getOrNull()
+
+    /** Whether [uri] already names a file inside the shared Music/Sora folder. */
+    fun isInSharedFolder(context: Context, uri: Uri): Boolean = runCatching {
+        val location = when {
+            uri.scheme == "file" -> uri.path
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
+                context.contentResolver.query(
+                    uri,
+                    arrayOf(MediaStore.MediaColumns.RELATIVE_PATH),
+                    null,
+                    null,
+                    null,
+                )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+            else -> null
+        } ?: return@runCatching false
+        val normalized = location.replace('\\', '/').lowercase(Locale.ROOT)
+        normalized.contains("/music/$FOLDER/") || normalized.startsWith("music/$FOLDER")
+    }.getOrDefault(false)
 
 }

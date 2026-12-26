@@ -86,8 +86,20 @@ jobs:
           adb shell getprop sys.boot_completed | tr -d '\r' | grep -q 1
           adb devices
 
+      - name: Make test video
+        continue-on-error: true
+        run: |
+          mkdir -p screens
+          if command -v ffmpeg >/dev/null 2>&1; then
+            ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30 \
+              -t 45 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -movflags +faststart \
+              /tmp/SoraTest.mp4 && ls -lh /tmp/SoraTest.mp4
+          else
+            echo "ffmpeg not available"
+          fi
+
       - name: Capture UI screens
-        timeout-minutes: 15
+        timeout-minutes: 20
         continue-on-error: true
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
@@ -96,15 +108,27 @@ jobs:
           echo "Installing $APK"
           adb install -r -t "$APK" || echo "INSTALL FAILED"
           adb shell pm list packages | grep -i kisetsu || true
+          # A local music video so the player's video fade can be photographed
+          # without depending on YouTube being reachable from the emulator.
+          if [ -f /tmp/SoraTest.mp4 ]; then
+            adb push /tmp/SoraTest.mp4 /sdcard/Music/SoraTest.mp4 || true
+            adb shell mkdir -p /sdcard/Music || true
+            adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///storage/emulated/0/Music/SoraTest.mp4 || true
+          fi
           adb shell settings put global window_animation_scale 0 || true
+          adb shell settings put global transition_animation_scale 0 || true
+          adb shell settings put global animator_duration_scale 0 || true
+          adb shell svc power stayon true || true
+          adb shell input keyevent 224 || true
+          adb shell wm dismiss-keyguard || true
           adb logcat -c || true
           adb logcat -b all -v threadtime > screens/logcat.txt 2>&1 &
           LOGCAT_PID=$!
           adb shell am start -W -n com.kisetsu.pro.dev/com.music.bitchord.MainActivity || true
-          sleep 30
+          sleep 25
           adb shell dumpsys activity activities | grep -i kisetsu | head -5 || true
           python3 .github/ui_shots.py || true
-          sleep 10
+          sleep 5
           kill $LOGCAT_PID 2>/dev/null || true
           wait $LOGCAT_PID 2>/dev/null || true
           echo "--- logcat size ---"
@@ -132,10 +156,12 @@ jobs:
       - name: Publish screenshots branch
         if: always()
         run: |
-          if ! ls screens/*.png >/dev/null 2>&1; then
-            echo "No screenshots to publish"
+          if ! find screens -maxdepth 1 -name '*.png' -size +0c | grep -q .; then
+            echo "No non-empty screenshots to publish"
             exit 0
           fi
+          echo "Screenshots:"
+          ls -la screens/*.png
           mkdir -p /tmp/shots && cp -r screens /tmp/shots/
           git config user.email "sora-ci@users.noreply.github.com"
           git config user.name "Sora CI"

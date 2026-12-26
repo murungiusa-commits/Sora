@@ -2342,6 +2342,19 @@ private fun BitChordApp(
             Toast.makeText(context, context.getString(R.string.storage_required_read), Toast.LENGTH_SHORT).show()
         }
     }
+    val localFolderPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { folder ->
+        if (folder == null) return@rememberLauncherForActivityResult
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(
+                folder,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
+        }
+        AppSettings.setLocalMusicFolderUri(folder.toString())
+        viewModel.reloadLocalDetail("local:all")
+    }
     val mediaPermissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         arrayOf(
             Manifest.permission.READ_MEDIA_AUDIO,
@@ -3514,6 +3527,18 @@ private fun BitChordApp(
                                     tabs = if (isDevice) LocalFolderTab.DEVICE else LocalFolderTab.BASIC,
                                     playlists = if (isDevice) offlinePlaylistGroups else emptyList(),
                                     onCreatePlaylist = if (isDevice) ({ creatingOfflinePlaylist = true }) else null,
+                                    localMusicFolderLabel = if (isDevice) {
+                                        LocalMediaRepository.selectedFolderLabel(localMusicFolderUri)
+                                    } else null,
+                                    onPickLocalMusicFolder = if (isDevice) {
+                                        { localFolderPicker.launch(null) }
+                                    } else null,
+                                    onClearLocalMusicFolder = if (isDevice && localMusicFolderUri.isNotBlank()) {
+                                        {
+                                            AppSettings.setLocalMusicFolderUri("")
+                                            viewModel.reloadLocalDetail("local:all")
+                                        }
+                                    } else null,
                                 )
                             } else {
                                 null
