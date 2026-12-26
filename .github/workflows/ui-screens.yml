@@ -88,7 +88,9 @@ jobs:
           free -m > screens/memory.txt 2>&1 || true
           if command -v ffmpeg >/dev/null 2>&1; then
             ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30 \
-              -t 45 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -movflags +faststart \
+              -f lavfi -i sine=frequency=440:sample_rate=44100 \
+              -t 45 -pix_fmt yuv420p -c:v libx264 -preset ultrafast \
+              -c:a aac -b:a 96k -shortest -movflags +faststart \
               /tmp/SoraTest.mp4 && ls -lh /tmp/SoraTest.mp4
           else
             echo "ffmpeg not available"
@@ -106,7 +108,10 @@ jobs:
             adb shell mkdir -p /sdcard/Music || true
             adb push /tmp/SoraTest.mp4 /sdcard/Music/SoraTest.mp4 || true
             adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///storage/emulated/0/Music/SoraTest.mp4 || true
+            sleep 4
           fi
+          adb shell content query --uri content://media/external/video/media --projection _data > screens/media-probe.txt 2>&1 || true
+          adb shell content query --uri content://media/external/audio/media --projection _data >> screens/media-probe.txt 2>&1 || true
           adb shell svc power stayon true || true
           adb shell input keyevent 224 || true
           adb shell wm dismiss-keyguard || true

@@ -7,7 +7,6 @@ so it does not depend on screen pixel positions.
 import os
 import re
 import subprocess
-import sys
 import time
 import xml.etree.ElementTree as ET
 
@@ -40,6 +39,13 @@ def screen_size():
     return 1080, 2400
 
 
+def debug(msg):
+    line = f"{time.strftime('%H:%M:%S')} {msg}"
+    print(line, flush=True)
+    with open(os.path.join(OUT, "capture-debug.txt"), "a", encoding="utf-8") as f:
+        f.write(line + "\n")
+
+
 def dump(save_as=None):
     for attempt in range(3):
         sh(["adb", "shell", "uiautomator", "dump", "/sdcard/ui.xml"], check=False)
@@ -57,10 +63,14 @@ def dump(save_as=None):
 
 
 def bounds(node):
+    if node is None:
+        return None
     m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.attrib.get("bounds", ""))
     if not m:
         return None
     x1, y1, x2, y2 = map(int, m.groups())
+    if x2 <= x1 or y2 <= y1:
+        return None
     return (x1 + x2) // 2, (y1 + y2) // 2
 
 
@@ -74,24 +84,21 @@ def find(root, needles):
     return None
 
 
-def tap_text(needles, scrolls=6, exact=False):
-    for attempt in range(scrolls + 1):
-        root = dump()
-        node = find(root, needles)
-        if node:
-            if exact:
-                label = (node.attrib.get("text", "") + " " + node.attrib.get("content-desc", "")).lower().strip()
-                if not any(label == n.lower() for n in needles):
-                    node = None
-            if node:
-                x, y = bounds(node)
-                sh(["adb", "shell", "input", "tap", str(x), str(y)])
-                time.sleep(2.5)
-                return True
-        sh(["adb", "shell", "input", "swipe", "540", "1600", "540", "600", "300"])
-        time.sleep(1.5)
-    print("not found:", needles, flush=True)
-    return False
+def find_class(root, suffix):
+    if root is None:
+        return None
+    for node in root.iter("node"):
+        if node.attrib.get("class", "").endswith(suffix) and bounds(node):
+            return node
+    return None
+
+
+def foreground():
+    p = sh(["adb", "shell", "dumpsys", "activity", "activities"], check=False)
+    for line in (p.stdout or "").splitlines():
+        if "mResumedActivity" in line or "ResumedActivity" in line:
+            return line.strip()[:160]
+    return "?"
 
 
 def tap(x, y):
@@ -99,11 +106,59 @@ def tap(x, y):
     time.sleep(1.0)
 
 
-def debug(msg):
-    line = f"{time.strftime('%H:%M:%S')} {msg}"
-    print(line, flush=True)
-    with open(os.path.join(OUT, "capture-debug.txt"), "a", encoding="utf-8") as f:
-        f.write(line + "\n")
+def tap_node(node, wait=1.5):
+    x, y = bounds(node)
+    tap(x, y)
+    time.sleep(wait)
+
+
+def swipe_vertical():
+    sh(["adb", "shell", "input", "swipe", "540", "1600", "540", "600", "300"])
+    time.sleep(1.2)
+
+
+def tap_text(needles, scrolls=0, wait=1.5):
+    for attempt in range(scrolls + 1):
+        root = dump()
+        node = find(root, needles)
+        if node is not None:
+            tap_node(node, wait=wait)
+            debug(f"tapped {needles} -> {foreground()}")
+            return True
+        if attempt < scrolls:
+            swipe_vertical()
+    debug(f"not found: {needles} (screen {foreground()})")
+    return False
+
+
+def hide_keyboard():
+    sh(["adb", "shell", "input", "keyevent", "4"], check=False)
+    time.sleep(0.8)
+
+
+def type_into_edittext(text, clear=False):
+    root = dump()
+    node = find_class(root, "EditText")
+    if node is None:
+        debug(f"no EditText for {text!r} on {foreground()}")
+        return False
+    tap_node(node, wait=1.2)
+    if clear:
+        for _ in range(20):
+            sh(["adb", "shell", "input", "keyevent", "67"], check=False)
+    # adb input text uses %s for spaces.
+    sh(["adb", "shell", "input", "text", text.replace(" ", "%s")], check=False)
+    time.sleep(1.2)
+    hide_keyboard()
+    return True
+
+
+def dismiss_dialogs():
+    for label in ["Allow", "While using the app", "Only this time", "OK", "Not now", "Skip", "Continue", "Got it"]:
+        root = dump()
+        node = find(root, [label])
+        if node is not None:
+            tap_node(node, wait=1.2)
 
 
 def valid_png(path):
@@ -126,124 +181,182 @@ def shot(name):
         p = subprocess.run(
             ["adb", "shell", "screencap", "-p", "/sdcard/shot.png"], capture_output=True
         )
-        debug(f"screencap shell attempt={attempt} rc={p.returncode} out={p.stdout[:200]!r} err={p.stderr[:200]!r}")
         ls = subprocess.run(["adb", "shell", "ls", "-l", "/sdcard/shot.png"], capture_output=True, text=True)
-        debug(f"screencap ls rc={ls.returncode} out={ls.stdout.strip()!r} err={ls.stderr.strip()!r}")
         pull = subprocess.run(["adb", "pull", "/sdcard/shot.png", local], capture_output=True, text=True)
-        debug(f"screencap pull rc={pull.returncode} out={pull.stdout.strip()!r} err={pull.stderr.strip()!r}")
+        debug(
+            f"screencap {name} attempt={attempt} rc={p.returncode} "
+            f"ls={ls.stdout.strip()!r} pull={pull.returncode} err={p.stderr[:120]!r}"
+        )
         if valid_png(local):
             debug(f"saved {name} {os.path.getsize(local)}")
-            return True
-        # Fallback: binary stdout capture.
-        p = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True)
-        debug(f"screencap exec-out rc={p.returncode} len={len(p.stdout)} err={p.stderr[:200]!r}")
-        if p.stdout[:8] == b"\x89PNG\r\n\x1a\n" and len(p.stdout) > 1000:
-            with open(local, "wb") as f:
-                f.write(p.stdout)
-            debug(f"saved {name} {len(p.stdout)} via exec-out")
             return True
         time.sleep(2)
     debug(f"screencap FAILED for {name}")
     return False
 
 
-def dismiss_dialogs():
-    for label in ["Allow", "While using the app", "Only this time", "OK", "Not now", "Skip", "Continue", "Got it"]:
-        root = dump()
-        node = find(root, [label])
-        if node:
-            x, y = bounds(node)
-            sh(["adb", "shell", "input", "tap", str(x), str(y)])
-            time.sleep(1.5)
-
-
-def wait_for_text(needles, timeout=60):
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        dismiss_dialogs()
-        if find(dump(), needles):
+def complete_onboarding():
+    """Finish the welcome pages: name, skip sign-in, cover choice if shown."""
+    for step in range(8):
+        root = dump(f"ui-onboarding-{step}.xml")
+        if root is None:
+            time.sleep(2)
+            continue
+        if find(root, ["What should we call you"]):
+            debug("onboarding: name page")
+            if type_into_edittext("Tester"):
+                root = dump()
+                node = find(root, ["Next"])
+                if node is not None:
+                    tap_node(node, wait=2.0)
+            time.sleep(2)
+            continue
+        if find(root, ["Skip sign in", "Sign in with Google", "Connect your YouTube account"]):
+            debug("onboarding: connect page")
+            if not tap_text(["Skip sign in"], scrolls=0, wait=2.0):
+                break
+            time.sleep(2)
+            continue
+        if find(root, ["Home", "Discover", "Radio", "Search"]) and not find(root, ["Next"]):
+            debug("onboarding: done")
             return True
-        time.sleep(3)
+        if find(root, ["Next"]):
+            debug("onboarding: next page")
+            tap_text(["Next"], scrolls=0, wait=2.0)
+            time.sleep(2)
+            continue
+        if find(root, ["Skip"]):
+            debug("onboarding: skip")
+            tap_text(["Skip"], scrolls=0, wait=2.0)
+            time.sleep(2)
+            continue
+        # Cover page or unknown: tap the first clickable pill that is not back.
+        debug(f"onboarding: unknown page on {foreground()}")
+        for node in root.iter("node"):
+            label = (node.attrib.get("text", "") + " " + node.attrib.get("content-desc", ""))
+            if node.attrib.get("clickable") == "true" and label.strip() and "Back" not in label:
+                debug(f"onboarding: tapping {label.strip()!r}")
+                tap_node(node, wait=2.0)
+                break
+        else:
+            break
+        time.sleep(2)
     return False
 
 
-def back(times=1):
-    for _ in range(times):
-        sh(["adb", "shell", "input", "keyevent", "4"], check=False)
-        time.sleep(1.0)
-
-
 waken()
-# The app was started by the workflow; give it time to draw the first screen.
 dev = sh(["adb", "devices"], check=False)
 debug(f"adb devices: {dev.stdout.strip()!r} {dev.stderr.strip()!r}")
 wm = sh(["adb", "shell", "wm", "size"], check=False)
 debug(f"wm size: {wm.stdout.strip()!r} {wm.stderr.strip()!r}")
-ready = wait_for_text(["Search", "Home", "Settings"], timeout=90)
-debug(f"app ready: {ready}")
-dismiss_dialogs()
-dump("ui-initial.xml")
-shot("01-home.png")
 
-# Settings, then turn on Borderless video so the fade can be seen.
-if tap_text(["Settings"]):
-    dismiss_dialogs()
-    shot("02-settings.png")
-    dump("ui-settings.xml")
-    if tap_text(["Borderless video"], scrolls=14):
+# Give the app time to draw the first screen.
+deadline = time.time() + 60
+while time.time() < deadline:
+    if find(dump(), ["Next", "Skip", "Home", "Search", "Library"]) is not None:
+        break
+    time.sleep(3)
+dismiss_dialogs()
+complete_onboarding()
+dismiss_dialogs()
+time.sleep(10)
+shot("01-home.png")
+dump("ui-home.xml")
+
+# Settings sits in the account sheet, opened from the top bar avatar.
+if tap_text(["Switch account", "Account"], scrolls=0):
+    dump("ui-account-sheet.xml")
+    if tap_text(["Settings"], scrolls=3):
+        time.sleep(2)
+        dump("ui-settings.xml")
+        shot("02-settings.png")
+        # Filter the settings search to reach rows faster than scrolling.
+        if type_into_edittext("Borderless"):
+            time.sleep(2)
+            dump("ui-settings-borderless.xml")
+            if tap_text(["Borderless video"], scrolls=3, wait=2.0):
+                time.sleep(1.5)
+                shot("03-borderless-toggled.png")
+        # Show the local music folder picker row too.
+        if type_into_edittext("Local music folder", clear=True):
+            time.sleep(2)
+            dump("ui-settings-folder.xml")
+            shot("04-settings-folder.png")
+        back_ok = True
+        hide_keyboard()
+        sh(["adb", "shell", "input", "keyevent", "4"], check=False)
         time.sleep(1.5)
-        shot("03-borderless-toggled.png")
-    back(3)
-    dismiss_dialogs()
+    else:
+        sh(["adb", "shell", "input", "keyevent", "4"], check=False)
+        time.sleep(1.0)
 
 # Local Music: play the test video pushed by the workflow, if it was indexed.
-if tap_text(["Library"]):
+if tap_text(["Library"], scrolls=0):
     dismiss_dialogs()
-    shot("04-library.png")
+    shot("05-library.png")
     dump("ui-library.xml")
-    if tap_text(["Local Music", "On This Device"], scrolls=6):
+    if tap_text(["Local Music"], scrolls=6):
         dismiss_dialogs()
         time.sleep(2)
-        shot("05-local-music.png")
+        shot("06-local-music.png")
         dump("ui-local-music.xml")
-        if tap_text(["SoraTest"], scrolls=8):
+        if tap_text(["SoraTest"], scrolls=8, wait=3.0):
             dismiss_dialogs()
-            shot("06-local-video-tapped.png")
+            time.sleep(2)
+            shot("07-local-video-tapped.png")
             dump("ui-after-video-tap.xml")
-            # A mini player tap opens the full player if the row did not.
-            if not find(dump(), ["SoraTest"]):
+            # If the row opened a page with a play button, start it.
+            if tap_text(["Play"], scrolls=0, wait=2.0):
                 pass
-            tap_text(["SoraTest"], scrolls=2)
             time.sleep(8)
             dismiss_dialogs()
-            shot("07-video-player.png")
+            shot("08-video-player.png")
             dump("ui-video-player.xml")
+            time.sleep(1)
             w, h = screen_size()
             # Tap the picture to switch the borderless fade on, if it is not on.
             tap(w // 2, int(h * 0.28))
             time.sleep(5)
-            shot("08-video-borderless.png")
+            shot("09-video-borderless.png")
             dump("ui-video-borderless.xml")
-        back(2)
+        sh(["adb", "shell", "input", "keyevent", "4"], check=False)
+        time.sleep(1.0)
+        sh(["adb", "shell", "input", "keyevent", "4"], check=False)
+        time.sleep(1.0)
 
 # Search with music videos available.
-back(2)
+for _ in range(3):
+    if find(dump(), ["Home", "Discover", "Radio", "Search"]) is not None:
+        break
+    sh(["adb", "shell", "input", "keyevent", "4"], check=False)
+    time.sleep(1.0)
 dismiss_dialogs()
-if tap_text(["Search"], scrolls=2):
-    dismiss_dialogs()
-    sh(["adb", "shell", "input", "text", "keshi"], check=False)
-    sh(["adb", "shell", "input", "keyevent", "66"], check=False)
-    time.sleep(5)
-    dismiss_dialogs()
-    shot("09-search-all.png")
-    dump("ui-search-all.xml")
-    if tap_text(["Videos"], scrolls=1):
-        time.sleep(4)
+if tap_text(["Search"], scrolls=0):
+    time.sleep(2)
+    if type_into_edittext("keshi"):
+        sh(["adb", "shell", "input", "keyevent", "66"], check=False)
+        time.sleep(8)
         dismiss_dialogs()
-        shot("10-search-videos.png")
-        dump("ui-search-videos.xml")
+        shot("10-search-all.png")
+        dump("ui-search-all.xml")
+        # Videos filter may sit off-screen to the right in the pill row.
+        for attempt in range(4):
+            root = dump()
+            node = find(root, ["Videos"])
+            if node is not None and bounds(node)[1] < 900:
+                tap_node(node, wait=1.5)
+                time.sleep(5)
+                dismiss_dialogs()
+                shot("11-search-videos.png")
+                dump("ui-search-videos.xml")
+                break
+            anchor = find(root, ["Songs"]) or find(root, ["All"])
+            b = bounds(anchor)
+            y = b[1] if b else 330
+            sh(["adb", "shell", "input", "swipe", "980", str(y), "120", str(y), "300"])
+            time.sleep(1.5)
 
-for name in os.listdir(OUT):
+for name in sorted(os.listdir(OUT)):
     if name.endswith(".png"):
         print("result", name, os.path.getsize(os.path.join(OUT, name)), flush=True)
-print("done", flush=True)
+debug("done")
