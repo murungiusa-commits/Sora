@@ -32,7 +32,7 @@ jobs:
             "ndk;27.0.12077973" \
             "cmake;3.22.1" \
             "emulator" \
-            "system-images;android-34;google_apis;x86_64"
+            "system-images;android-34;default;x86_64"
           ln -sfn "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37"
 
       - name: Write local.properties
@@ -66,9 +66,9 @@ jobs:
           # Start the emulator in the same step as capture: background processes
           # from an earlier step do not survive the step boundary.
           set +e
-          echo no | avdmanager create avd -n test -k "system-images;android-34;google_apis;x86_64" -d pixel_6 --force
+          echo no | avdmanager create avd -n test -k "system-images;android-34;default;x86_64" -d pixel_6 --force
           nohup emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect -accel on -memory 3072 -cores 2 \
+            -gpu swiftshader_indirect -accel on -memory 2048 -cores 2 -no-metrics \
             > screens/emulator.log 2>&1 &
           echo $! > /tmp/emu.pid
           timeout 300 adb wait-for-device
@@ -82,7 +82,10 @@ jobs:
           adb shell settings put global window_animation_scale 0 || true
           adb shell settings put global transition_animation_scale 0 || true
           adb shell settings put global animator_duration_scale 0 || true
-          sleep 15
+          adb shell settings put global device_provisioned 1 || true
+          adb shell settings put secure user_setup_complete 1 || true
+          sleep 45
+          free -m > screens/memory.txt 2>&1 || true
           if command -v ffmpeg >/dev/null 2>&1; then
             ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30 \
               -t 45 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -movflags +faststart \
@@ -119,8 +122,10 @@ jobs:
           wait $LOGCAT_PID 2>/dev/null || true
           echo "--- logcat size ---"
           wc -l screens/logcat.txt || true
-          timeout 10 adb emu kill || true
+          free -m >> screens/memory.txt 2>&1 || true
+          (sudo dmesg | tail -60) > screens/dmesg.txt 2>&1 || true
           adb devices > screens/emulator-tail.txt 2>&1 || true
+          timeout 10 adb emu kill || true
           tail -n 50 screens/emulator.log >> screens/emulator-tail.txt 2>&1 || true
           ls -la screens
 
