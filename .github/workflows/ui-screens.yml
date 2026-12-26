@@ -56,40 +56,33 @@ jobs:
           sed -i 's/include("armeabi-v7a")/include("armeabi-v7a", "x86_64")/' app/build.gradle.kts
           ./gradlew :app:assembleDevDebug -Pkisetsu.bundleWear=false --no-daemon
 
-      - name: Create AVD and start emulator
-        timeout-minutes: 20
+      - name: Capture UI screens
+        timeout-minutes: 35
+        continue-on-error: true
         run: |
           mkdir -p screens "$HOME/.android/avd"
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          # Start the emulator in the same step as capture: background processes
+          # from an earlier step do not survive the step boundary.
+          set +e
           echo no | avdmanager create avd -n test -k "system-images;android-34;google_apis;x86_64" -d pixel_6 --force
-          ls -la "$ANDROID_AVD_HOME" || true
-          emulator -list-avds || true
-          ls -l /dev/kvm || true
-          df -h
           nohup emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect -accel on -memory 3072 -cores 2 \
             > screens/emulator.log 2>&1 &
           echo $! > /tmp/emu.pid
-          sleep 5
-          ps -ef | grep -i emulator | grep -v grep || true
-          tail -n 50 screens/emulator.log || true
-          timeout 240 adb wait-for-device || echo "wait-for-device timed out"
-          for i in $(seq 1 60); do
+          timeout 300 adb wait-for-device
+          for i in $(seq 1 90); do
             boot="$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
             echo "boot check $i: '$boot'"
             if [ "$boot" = "1" ]; then break; fi
-            if ! kill -0 "$(cat /tmp/emu.pid)" 2>/dev/null; then echo "emulator process exited"; break; fi
             sleep 5
           done
-          tail -n 200 screens/emulator.log || true
           adb shell getprop sys.boot_completed | tr -d '\r' | grep -q 1
-          adb devices
-
-      - name: Make test video
-        continue-on-error: true
-        run: |
-          mkdir -p screens
+          adb shell settings put global window_animation_scale 0 || true
+          adb shell settings put global transition_animation_scale 0 || true
+          adb shell settings put global animator_duration_scale 0 || true
+          sleep 15
           if command -v ffmpeg >/dev/null 2>&1; then
             ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30 \
               -t 45 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -movflags +faststart \
@@ -97,27 +90,20 @@ jobs:
           else
             echo "ffmpeg not available"
           fi
-
-      - name: Capture UI screens
-        timeout-minutes: 20
-        continue-on-error: true
-        run: |
-          export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          set -x
           APK=$(ls app/build/outputs/apk/dev/debug/*x86_64*.apk | head -1)
           echo "Installing $APK"
           adb install -r -t "$APK" || echo "INSTALL FAILED"
           adb shell pm list packages | grep -i kisetsu || true
+          for perm in READ_MEDIA_AUDIO READ_MEDIA_VIDEO READ_MEDIA_IMAGES POST_NOTIFICATIONS READ_EXTERNAL_STORAGE; do
+            adb shell pm grant com.kisetsu.pro.dev android.permission.$perm || true
+          done
           # A local music video so the player's video fade can be photographed
           # without depending on YouTube being reachable from the emulator.
           if [ -f /tmp/SoraTest.mp4 ]; then
-            adb push /tmp/SoraTest.mp4 /sdcard/Music/SoraTest.mp4 || true
             adb shell mkdir -p /sdcard/Music || true
+            adb push /tmp/SoraTest.mp4 /sdcard/Music/SoraTest.mp4 || true
             adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///storage/emulated/0/Music/SoraTest.mp4 || true
           fi
-          adb shell settings put global window_animation_scale 0 || true
-          adb shell settings put global transition_animation_scale 0 || true
-          adb shell settings put global animator_duration_scale 0 || true
           adb shell svc power stayon true || true
           adb shell input keyevent 224 || true
           adb shell wm dismiss-keyguard || true
@@ -134,16 +120,9 @@ jobs:
           echo "--- logcat size ---"
           wc -l screens/logcat.txt || true
           timeout 10 adb emu kill || true
+          adb devices > screens/emulator-tail.txt 2>&1 || true
+          tail -n 50 screens/emulator.log >> screens/emulator-tail.txt 2>&1 || true
           ls -la screens
-
-      - name: Emulator log
-        if: always()
-        continue-on-error: true
-        timeout-minutes: 2
-        run: |
-          mkdir -p screens
-          timeout 10 adb devices >> screens/emulator.log 2>&1 || true
-          tail -n 500 screens/emulator.log || true
 
       - name: Upload screenshots artifact
         if: always()
