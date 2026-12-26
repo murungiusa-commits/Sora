@@ -269,8 +269,7 @@ fun SearchScreen(
                             .fillMaxWidth()
                             .background(MaterialTheme.colorScheme.background)
                     ) {
-                        // Music videos are gone: no Videos tab in search.
-                        val filters = SearchFilter.entries.filter { it != SearchFilter.VIDEOS }
+                        val filters = SearchFilter.entries
                         PillSegmentedControl(
                             options = filters.map { it.label },
                             selectedIndex = filters.indexOf(filter).coerceAtLeast(0),

@@ -2332,9 +2332,9 @@ private fun BitChordApp(
         }
     }
     val mediaPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        if (granted) {
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { result ->
+        if (result.values.any { it }) {
             viewModel.reloadLocalDetail("local:all")
             viewModel.reloadLocalDetail("local:downloads")
             viewModel.loadLibrarySongs()
@@ -2342,16 +2342,70 @@ private fun BitChordApp(
             Toast.makeText(context, context.getString(R.string.storage_required_read), Toast.LENGTH_SHORT).show()
         }
     }
-    val mediaPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        Manifest.permission.READ_MEDIA_AUDIO
+    val mediaPermissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        arrayOf(
+            Manifest.permission.READ_MEDIA_AUDIO,
+            Manifest.permission.READ_MEDIA_VIDEO,
+        )
     } else {
-        Manifest.permission.READ_EXTERNAL_STORAGE
+        arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+    }
+    // Ask for local media permission on the first launch, so local songs and
+    // videos are ready without hunting for the prompt later.
+    val permissionPrefs = remember { context.getSharedPreferences("sora_permissions", Context.MODE_PRIVATE) }
+    LaunchedEffect(Unit) {
+        if (permissionPrefs.getBoolean("media_asked", false)) return@LaunchedEffect
+        permissionPrefs.edit().putBoolean("media_asked", true).apply()
+        val missing = buildList {
+            if (!LocalMediaRepository.hasStoragePermission(context)) {
+                add(
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        Manifest.permission.READ_MEDIA_AUDIO
+                    } else {
+                        Manifest.permission.READ_EXTERNAL_STORAGE
+                    },
+                )
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                !LocalMediaRepository.hasVideoPermission(context)
+            ) {
+                add(Manifest.permission.READ_MEDIA_VIDEO)
+            }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            }
+        }
+        if (missing.isNotEmpty()) mediaPermissionLauncher.launch(missing.toTypedArray())
+    }
+    val lyricsPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val text = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    }.getOrNull()
+                }
+                if (!text.isNullOrBlank()) {
+                    viewModel.importLyrics(text)
+                    Toast.makeText(context, "Lyrics imported", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(context, "Could not read the lyrics file", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
     // The Search tab's Library source reads the Local Music folder, so it asks
     // for the same permission opening that folder does.
     val onSearchSourceChange: (SearchSource) -> Unit = { source ->
         if (source == SearchSource.LIBRARY && !LocalMediaRepository.hasStoragePermission(context)) {
-            mediaPermissionLauncher.launch(mediaPermission)
+            mediaPermissionLauncher.launch(mediaPermissions)
         }
         viewModel.setSearchSource(source)
     }
@@ -2364,7 +2418,7 @@ private fun BitChordApp(
                 return@let
             }
             if ((id == "local:all" || id == "local:downloads") && !LocalMediaRepository.hasStoragePermission(context)) {
-                mediaPermissionLauncher.launch(mediaPermission)
+                mediaPermissionLauncher.launch(mediaPermissions)
             }
             // Opened from a shelf's "Show all" page, it stacks over the grid
             // exactly as one opened from the Library tab stacks over that, so
@@ -3391,6 +3445,7 @@ private fun BitChordApp(
                                         "appLanguage" -> showAppLanguage = true
                                         "signatureApi" -> editingSignatureApi = true
                                         "customizeHome" -> showHomeLayoutEditor = true
+                                        "importLyrics" -> lyricsPicker.launch(arrayOf("*/*"))
                                     }
                                 },
                                 onConfirmBitPerfect = { confirmBitPerfect = it },
@@ -7278,6 +7333,7 @@ private fun PortedSettingsPage(
         onOpenReplay = onPlayReplay,
         onDriveBackup = { navigator.push(AppRoute.DriveBackup) },
         onLyricsSources = { onSettingAction("lyricsSources") },
+        onImportLyrics = { onSettingAction("importLyrics") },
         onTranslationLanguage = { onSettingAction("translationLanguage") },
         onSources = { navigator.push(AppRoute.Sources) },
         onListenTogether = { navigator.push(AppRoute.ListenTogether) },

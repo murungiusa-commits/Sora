@@ -8302,7 +8302,9 @@ class PlaybackService : MediaLibraryService() {
         val localDb = if (AppSettings.localLoudnessNormalization.value) {
             LocalLoudness.loudnessDbFor(id)
         } else null
-        val loudnessDb = youtubeDb ?: localDb ?: return null
+        // A measured local/downloaded figure is exact for the file on disk, so
+        // it wins over YouTube's catalogue estimate; streams still use that.
+        val loudnessDb = localDb ?: youtubeDb ?: return null
         return (-loudnessDb * 100.0).roundToInt().coerceIn(MIN_LOUDNESS_GAIN_MB, MAX_LOUDNESS_GAIN_MB)
     }
 
@@ -8328,7 +8330,7 @@ class PlaybackService : MediaLibraryService() {
             val uri = song.localUri
                 ?: com.music.bitchord.data.personal.PersonalSongsStore.songById(song.videoId)?.localUri
                 ?: runCatching<String?> { com.music.bitchord.download.Downloads.verifiedSavedUri(song.videoId) }.getOrNull()
-            scheduleLocalLoudness(mediaId ?: song.videoId, uri)
+            scheduleLocalLoudness(mediaId ?: song.videoId, uri, runCatching { song.durationMillis() }.getOrDefault(0L))
         }
     }
 
@@ -8341,7 +8343,7 @@ class PlaybackService : MediaLibraryService() {
      * [loudnessGainFor], so the gain glides in the moment it lands — no retry
      * timer is needed.
      */
-    private fun scheduleLocalLoudness(mediaId: String?, uri: String?) {
+    private fun scheduleLocalLoudness(mediaId: String?, uri: String?, durationMs: Long = 0L) {
         if (!AppSettings.localLoudnessNormalization.value) return
         val id = mediaId?.takeIf { it.isNotBlank() } ?: return
         val localUri = uri?.takeIf { it.isNotBlank() } ?: return
@@ -8350,7 +8352,7 @@ class PlaybackService : MediaLibraryService() {
         val job = scope.launch {
             try {
                 val measured = withContext(Dispatchers.IO) {
-                    LoudnessAnalyzer.measureLoudnessDb(applicationContext, localUri)
+                    LoudnessAnalyzer.measureLoudnessDb(applicationContext, localUri, durationMs / 1000.0)
                 }
                 if (measured != null) {
                     LocalLoudness.put(applicationContext, id, measured)

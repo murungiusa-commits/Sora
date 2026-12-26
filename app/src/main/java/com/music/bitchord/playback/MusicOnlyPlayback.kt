@@ -76,8 +76,14 @@ object MusicOnlyPlayback {
         AppSettings.preferMusicOnly.value && !ListenTogether.state.value.inParty
 
     /** Whether [videoId], a music video, shows its picture rather than its artwork. */
-    fun showsPicture(videoId: String): Boolean =
-        decisions >= 0 && (!isActive() || videoId in kept.value || videoId in settled.value)
+    fun showsPicture(videoId: String): Boolean {
+        // A file on the device is already what the listener chose to play.
+        // It has no catalogue audio version to convert to, so the music-only
+        // preference must not hide its picture.
+        if (videoId.startsWith("content://") || videoId.startsWith("file://") ||
+            videoId.startsWith("personal:")) return true
+        return decisions >= 0 && (!isActive() || videoId in kept.value || videoId in settled.value)
+    }
 
     /** Whether this playback URI is a music video still owed its answer. */
     fun holds(uri: Uri): Boolean {

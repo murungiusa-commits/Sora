@@ -56,12 +56,16 @@ object InnertubeParser {
      */
     fun parseSearch(response: JsonObject): List<SearchResult> = parseSearchPage(response).rows
 
-    fun parseSearchPage(response: JsonObject, includeVideos: Boolean = false): SearchPage {
+    fun parseSearchPage(
+        response: JsonObject,
+        includeVideos: Boolean = false,
+        videosOnly: Boolean = false,
+    ): SearchPage {
         // The "All" tab spreads results across several shelf types (card shelf
         // for the top result, then one shelf per category). Its promoted top
         // result lives on the card itself, not in a responsive row, so read it
         // first before walking the ordinary result rows.
-        val topResults: List<SearchResult> = if (includeVideos) emptyList() else {
+        val topResults: List<SearchResult> = if (videosOnly) emptyList() else {
             collectRenderers(response, "musicCardShelfRenderer")
                 .mapNotNull { card ->
                     parseCardShelfSong(card)?.let(SearchResult::TopTrack)
@@ -74,7 +78,7 @@ object InnertubeParser {
         // credit that card bills them to — see [cardShelfCredit]. Matched by
         // identity below, because these are the same renderer objects the walk
         // above already found; a card row is just a row that also sits here.
-        val cardCredits: List<Pair<JsonObject, Credits>> = if (includeVideos) emptyList() else {
+        val cardCredits: List<Pair<JsonObject, Credits>> = if (videosOnly) emptyList() else {
             collectRenderers(response, "musicCardShelfRenderer").flatMap { card ->
                 val credit = cardShelfCredit(card) ?: return@flatMap emptyList()
                 collectRenderers(card, "musicResponsiveListItemRenderer").map { it to credit }
@@ -86,9 +90,10 @@ object InnertubeParser {
             topResults.forEach { result ->
                 when (result) {
                     is SearchResult.TopTrack -> {
-                        // The mixed All page stays music-only; music-video uploads
-                        // belong exclusively to the dedicated Videos tab.
-                        if (!result.song.isVideo && seen.add("v:${result.song.videoId}")) add(result)
+                        // The All page carries both songs and music videos;
+                        // the Songs tab still leaves videos to the Videos tab.
+                        if ((includeVideos || !result.song.isVideo) &&
+                            seen.add("v:${result.song.videoId}")) add(result)
                     }
                     is SearchResult.Browse -> {
                         if (seen.add("b:${result.item.browseId}")) add(result)
@@ -106,9 +111,8 @@ object InnertubeParser {
                 } else {
                     val fallback = cardCredits.firstOrNull { it.first === renderer }?.second
                     parseResponsiveListItem(renderer, fallback ?: Credits())?.let { song ->
-                        // The mixed All page stays music-only; the dedicated Videos
-                        // filter is the one place music-video uploads belong.
-                        if (song.isVideo == includeVideos && seen.add("v:${song.videoId}")) {
+                        val keep = if (videosOnly) song.isVideo else includeVideos || !song.isVideo
+                        if (keep && seen.add("v:${song.videoId}")) {
                             add(SearchResult.Track(song))
                         }
                     }

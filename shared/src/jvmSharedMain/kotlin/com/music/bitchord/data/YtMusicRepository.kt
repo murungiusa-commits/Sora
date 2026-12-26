@@ -341,7 +341,8 @@ object YtMusicRepository {
         call("search:${filter.name}") {
             InnertubeParser.parseSearchPage(
                 Innertube.search(query, filter.params, anonymous),
-                includeVideos = filter == SearchFilter.VIDEOS,
+                includeVideos = filter == SearchFilter.ALL || filter == SearchFilter.VIDEOS,
+                videosOnly = filter == SearchFilter.VIDEOS,
             ).let { page ->
                 SearchPage(page.rows.distinctBy { it.identityKey() }, page.continuation)
             }
@@ -351,7 +352,8 @@ object YtMusicRepository {
     suspend fun searchContinuation(token: String, filter: SearchFilter): Result<SearchPage> = call("search:continuation") {
         InnertubeParser.parseSearchPage(
             Innertube.searchContinuation(token),
-            includeVideos = filter == SearchFilter.VIDEOS,
+            includeVideos = filter == SearchFilter.ALL || filter == SearchFilter.VIDEOS,
+            videosOnly = filter == SearchFilter.VIDEOS,
         ).let { page ->
             SearchPage(page.rows.distinctBy { it.identityKey() }, page.continuation)
         }

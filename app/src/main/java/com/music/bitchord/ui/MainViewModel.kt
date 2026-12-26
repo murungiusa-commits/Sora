@@ -387,6 +387,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * is on disk — and one that fails outright with the connection off, which
      * is what made a downloaded song show nothing offline.
      */
+    /** Saves [raw] lyrics (LRC or plain text) for the song currently playing and reloads it. */
+    fun importLyrics(raw: String) {
+        val text = raw.trim()
+        if (text.isEmpty()) return
+        val request = currentLyricsRequest ?: return
+        com.music.bitchord.data.lyrics.LocalLyrics.put(getApplication(), request.videoId, text)
+        lyricsFor = null
+        loadLyrics(request.videoId, request.title, request.artist, request.durationMs, request.album)
+    }
+
     fun loadLyrics(
         videoId: String,
         title: String,
@@ -483,6 +493,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         // (No model yet -> leave untried for the next play.)
                         PersonalSongsStore.markTranscribeTried(videoId)
                     }
+                }
+            }
+            // Lyrics the listener imported themselves win outright.
+            com.music.bitchord.data.lyrics.LocalLyrics.textFor(getApplication(), videoId)?.let { raw ->
+                EmbeddedLyrics.linesOf(raw)?.let { lines ->
+                    _lyrics.value = lines
+                    _lyricsSource.value = null
+                    _lyricsChecked.value = true
+                    return@launch
                 }
             }
             if (localUri != null) {

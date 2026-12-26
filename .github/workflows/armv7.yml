@@ -121,7 +121,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.2.116"
+          TAG="v1.2.117"
           APK=$(ls app/build/outputs/apk/prod/release/*armeabi-v7a*.apk | head -1)
           cp "$APK" "$RUNNER_TEMP/sora-armv7-$TAG.apk"
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
@@ -131,7 +131,7 @@ jobs:
               --repo "${{ github.repository }}" \
               --target "${{ github.sha }}" \
               --title "Sora $TAG (armeabi-v7a)" \
-              --notes "What's new in v1.2.116: music video lag fixes: the video surface is opaque once painted, the moving backdrop is replaced by the static artwork mesh behind borderless video, and no offscreen fade layer is built for the video every frame; video sync now nudges playback rate for small drift and only seeks for large drift, so the picture stops cutting or jumping; the borderless video fade now ends on the exact backdrop colour, matching the artwork fade; long inline lyrics shrink slightly to finish inside the two-line strip instead of ending with dots; you can hide the video quality box in Settings; tap a music video to switch between borderless fade and a framed card, with a Settings switch to turn that gesture on or off. Plus all previous features."
+              --notes "What's new in v1.2.117: the borderless video fade now darkens with the same scrim as the artwork backdrop, so it blends into the backdrop with no black band or hard line; video now aligns to the first rendered frame, so the picture starts with the audio instead of many seconds later; long inline lyrics shrink and clip inside the strip instead of showing dots; search restores the Videos tab and the All tab now shows both songs and music videos; local loudness normalization is enabled by default, measures files without trusting a catalogue estimate, and works on more containers, including on phone speakers; downloads always save to Music/Sora and never to app-private storage; storage and media permission is requested on first launch, including video access; local music videos appear in Local Music and play with lyrics; Settings has an Import lyrics row to load your own .lrc or .txt file for the playing song, for local, downloaded and online tracks. Plus all previous features."
           fi
 
       # Tests run after the APK is built and uploaded, so a known failing test

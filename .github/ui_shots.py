@@ -119,6 +119,22 @@ if tap_text(["Spatial audio mode"], scrolls=10):
     sh(["adb", "shell", "input", "keyevent", "4"])
     time.sleep(1.5)
 
+# Search with music videos available.
+for back in range(4):
+    sh(["adb", "shell", "input", "keyevent", "4"], check=False)
+    time.sleep(0.8)
+dismiss_dialogs()
+if tap_text(["Search"], scrolls=2):
+    dismiss_dialogs()
+    sh(["adb", "shell", "input", "text", "keshi"], check=False)
+    sh(["adb", "shell", "input", "keyevent", "66"], check=False)
+    time.sleep(4)
+    dismiss_dialogs()
+    shot("11-search-all.png")
+    if tap_text(["Videos"], scrolls=1):
+        time.sleep(3)
+        shot("12-search-videos.png")
+
 root = dump()
 if root is not None:
     with open(os.path.join(OUT, "settings-ui.xml"), "w") as f:

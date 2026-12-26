@@ -1,6 +1,7 @@
 package com.music.bitchord.ui.player
 
 import android.content.Context
+import android.net.Uri
 import android.view.TextureView
 import android.view.ViewGroup
 import androidx.compose.animation.core.animateFloatAsState
@@ -28,6 +29,7 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -105,6 +107,9 @@ object MusicVideoEngine {
     /** No second seek inside this, while the first is still landing. */
     private const val SEEK_COOLDOWN_MS = 8_000L
 
+    /** Drift after buffering that the first aligned frame corrects at once. */
+    private const val INITIAL_DRIFT_MS = 250L
+
     /** Low-end video mode: ceiling height, frame rate and bitrate. */
     private const val LOW_END_HEIGHT = 360
     private const val LOW_END_MAX_FPS = 30
@@ -132,6 +137,14 @@ object MusicVideoEngine {
 
     /** The video loaded (or loading) into [player]. */
     private var loadedId: String? = null
+
+    /** A local video file loaded straight from the device, not a YouTube stream. */
+    private var loadedLocalUri: String? = null
+
+    /** After buffering, the picture is still behind; align it before it plays on. */
+    private var pendingAlign = false
+
+    private var appContext: Context? = null
     private var loadJob: Job? = null
     private var syncJob: Job? = null
     private var releaseJob: Job? = null
@@ -186,7 +199,7 @@ object MusicVideoEngine {
                 val id = loadedId ?: return@collect
                 streams.remove(id)
                 steppedDown.remove(id)
-                load(id)
+                wanted()?.let(::load)
             }
         }
         scope.launch {
@@ -195,7 +208,7 @@ object MusicVideoEngine {
                 val id = loadedId ?: return@collect
                 streams.remove(id)
                 steppedDown.remove(id)
-                load(id)
+                wanted()?.let(::load)
             }
         }
     }
@@ -255,6 +268,10 @@ object MusicVideoEngine {
         override fun onRenderedFirstFrame() {
             _frameOn.value = top()
             _shownVideoId.value = loadedId
+            // Buffering can take long enough for the audio to run ahead. Align
+            // the picture once it is actually ready to draw.
+            pendingAlign = true
+            sync()
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -271,10 +288,17 @@ object MusicVideoEngine {
                 seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 1_500L)
                 seekStartedAt = 0L
             }
+            if (playbackState == Player.STATE_READY && pendingAlign) sync()
         }
 
         override fun onPlayerError(error: PlaybackException) {
             val id = loadedId ?: return
+            if (loadedLocalUri != null) {
+                TrackLog.w(TAG, "video: local playback failed (${error.errorCodeName})", about = id)
+                noPicture += id
+                unload()
+                return
+            }
             TrackLog.w(TAG, "video: playback failed at ${loadedCap}p (${error.errorCodeName})", about = id)
             streams.remove(id)
             // googlevideo turned this client's URL away: the next client in
@@ -285,7 +309,7 @@ object MusicVideoEngine {
                 if (skip.add(profile) && skip.size <= MAX_REFUSED_CLIENTS) {
                     TrackLog.w(TAG, "video: $profile refused; asking the next client", about = id)
                     InnerTubeXResolver.onVideoRefused()
-                    load(id)
+                    wanted()?.let(::load)
                     return
                 }
             }
@@ -297,7 +321,7 @@ object MusicVideoEngine {
                 TrackLog.w(TAG, "video: retrying at ${nextCap}p after ${loadedCap}p failed", about = id)
                 steppedDown[id] = nextCap
                 streams.remove(id)
-                load(id)
+                wanted()?.let(::load)
                 return
             }
             noPicture += id
@@ -325,6 +349,7 @@ object MusicVideoEngine {
         surfaces.removeAll { it.view === view }
         surfaces += Surface(view, priority)
         val app = view.context.applicationContext
+        appContext = app
         if (prefs == null) {
             prefs = app.getSharedPreferences("music_video", Context.MODE_PRIVATE).also { stored ->
                 val held = stored.getInt(KEY_QUALITY, 0).takeIf { it > 0 }
@@ -410,11 +435,11 @@ object MusicVideoEngine {
             if (surfaces.isNotEmpty() || wanted()?.videoId != loadedId) unload()
             return
         }
-        if (song.videoId == loadedId) {
+        if (song.videoId == loadedId && song.localUri == loadedLocalUri) {
             startSync()
             return
         }
-        load(song.videoId)
+        load(song)
     }
 
     /**
@@ -430,7 +455,7 @@ object MusicVideoEngine {
         val id = loadedId ?: return
         streams.remove(id)
         steppedDown.remove(id)
-        load(id)
+        wanted()?.let(::load)
     }
 
     /**
@@ -574,9 +599,34 @@ object MusicVideoEngine {
         }?.also { ageGated += videoId }
     }
 
-    private fun load(videoId: String) {
+    private fun load(song: Song) {
+        val videoId = song.videoId
         unload()
         loadedId = videoId
+        loadedLocalUri = song.localUri?.takeIf {
+            song.isVideo && (videoId.startsWith("content://") || videoId.startsWith("file://") ||
+                videoId.startsWith("local-video:"))
+        }
+        val localUri = loadedLocalUri
+        if (localUri != null) {
+            val exo = player ?: return
+            val ctx = appContext ?: surfaces.lastOrNull()?.view?.context?.applicationContext ?: return
+            val source = ProgressiveMediaSource.Factory(DefaultDataSource.Factory(ctx))
+                .createMediaSource(MediaItem.fromUri(Uri.parse(localUri)))
+            if (loadedId != videoId) return
+            _quality.value = _quality.value.copy(heights = emptyList(), activeHeight = null)
+            _aspect.value = 16f / 9f
+            loadedProfile = null
+            val start = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
+            pendingAlign = true
+            exo.setMediaSource(source, start)
+            exo.playWhenReady = controller?.isPlaying == true
+            exo.prepare()
+            lastSeekAt = System.currentTimeMillis()
+            seekStartedAt = lastSeekAt
+            startSync()
+            return
+        }
         val cap = capFor(videoId)
         loadedCap = cap
         loadJob = scope.launch {
@@ -651,7 +701,9 @@ object MusicVideoEngine {
         syncJob?.cancel()
         syncJob = null
         loadedId = null
+        loadedLocalUri = null
         loadedProfile = null
+        pendingAlign = false
         _shownVideoId.value = null
         _frameOn.value = null
         _quality.value = _quality.value.copy(heights = emptyList(), activeHeight = null)
@@ -689,7 +741,19 @@ object MusicVideoEngine {
         }
         exo.playWhenReady = true
         setSpeed(exo, speed)
-        if (exo.playbackState == Player.STATE_BUFFERING) return
+        if (exo.playbackState == Player.STATE_BUFFERING || exo.playbackState == Player.STATE_IDLE) {
+            pendingAlign = true
+            return
+        }
+        if (pendingAlign) {
+            pendingAlign = false
+            val drift = exo.currentPosition - audioPos
+            if (abs(drift) > INITIAL_DRIFT_MS) {
+                seek(exo, (audioPos + seekLeadMs).coerceAtLeast(0L))
+                setSpeed(exo, speed)
+                return
+            }
+        }
         val drift = exo.currentPosition - audioPos
         if (abs(drift) > SEEK_DRIFT_MS && now - lastSeekAt > SEEK_COOLDOWN_MS) {
             seek(exo, audioPos + seekLeadMs)

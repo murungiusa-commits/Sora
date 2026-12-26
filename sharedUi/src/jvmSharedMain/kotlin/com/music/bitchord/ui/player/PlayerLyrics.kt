@@ -2932,6 +2932,7 @@ private fun CurrentLyricLine(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (stripRtl) Arrangement.End else Arrangement.Start,
             modifier = Modifier
+                .fillMaxWidth()
                 .then(if (glow > 0.01f) Modifier else Modifier.clip(RoundedCornerShape(8.dp)))
                 .clickable(onClick = onClick)
                 .padding(vertical = 4.dp),
@@ -3011,7 +3012,7 @@ private fun CurrentLyricLine(
                     style = fitVoice,
                     dimAlpha = UNSUNG_ALPHA_STRIP,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    overflow = TextOverflow.Clip,
                     glowAlpha = if (itemIndex == index) glow else 0f,
                     glowLayerOutset = GLOW_ROOM,
                     feather = itemIndex == index,
@@ -3026,7 +3027,7 @@ private fun CurrentLyricLine(
                         color = if (itemInstrumental) Color.White.copy(alpha = 0.5f) else Color.White,
                     ),
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    overflow = TextOverflow.Clip,
                 )
             }
         }
@@ -3053,7 +3054,7 @@ private fun fitLyricStyle(
         1.25f
     }
     var size = baseSize
-    val minSize = minOf(baseSize, 10f)
+    val minSize = minOf(baseSize, 7f)
     while (true) {
         val candidate = style.copy(
             fontSize = size.sp,
@@ -3063,7 +3064,7 @@ private fun fitLyricStyle(
             text = AnnotatedString(text),
             style = candidate,
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+            overflow = TextOverflow.Clip,
             constraints = Constraints(maxWidth = maxWidthPx),
         )
         if (!result.hasVisualOverflow || size <= minSize) return candidate

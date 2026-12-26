@@ -508,8 +508,8 @@ internal fun ArtworkMeshBackdrop(
         drawRect(
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    Color.Black.copy(alpha = 0.06f),
-                    Color.Black.copy(alpha = 0.30f),
+                    Color.Black.copy(alpha = BACKDROP_SCRIM_TOP_ALPHA),
+                    Color.Black.copy(alpha = BACKDROP_SCRIM_BOTTOM_ALPHA),
                 ),
             ),
         )
@@ -522,21 +522,45 @@ internal fun ArtworkMeshBackdrop(
  * the row the backdrop starts with at the seam, so fading the video into this
  * leaves no visible line.
  */
+/** The scrim the backdrop draws over its mesh: black at these alphas, top to bottom. */
+internal const val BACKDROP_SCRIM_TOP_ALPHA = 0.06f
+internal const val BACKDROP_SCRIM_BOTTOM_ALPHA = 0.30f
+
+/** How dark the backdrop's scrim is at a given fraction of its height. */
+internal fun backdropScrimAt(fraction: Float): Float =
+    BACKDROP_SCRIM_TOP_ALPHA +
+        (BACKDROP_SCRIM_BOTTOM_ALPHA - BACKDROP_SCRIM_TOP_ALPHA) * fraction.coerceIn(0f, 1f)
+
 @Composable
-internal fun MeshSeamFade(mesh: ArtworkMesh, modifier: Modifier = Modifier) {
-    val faded = remember(mesh) {
+internal fun MeshSeamFade(
+    mesh: ArtworkMesh,
+    modifier: Modifier = Modifier,
+    /**
+     * How dark the backdrop is at the seam, from its own scrim. The fade ends on
+     * the same colour the backdrop actually paints there — without this the
+     * mesh row was brighter than the dimmed backdrop beside it, which showed
+     * as a hard line above the backdrop.
+     */
+    scrimAtSeam: Float = BACKDROP_SCRIM_TOP_ALPHA,
+) {
+    val faded = remember(mesh, scrimAtSeam) {
         val image = mesh.image
         val w = image.width
         val h = 32
         val row = IntArray(w)
         image.readPixels(row, startX = 0, startY = 0, width = w, height = 1)
         val out = IntArray(w * h)
+        val darken = 1f - scrimAtSeam.coerceIn(0f, 1f)
         for (y in 0 until h) {
             val t = y / (h - 1f)
             val alpha = (t * t * (3f - 2f * t) * 255f).roundToInt().coerceIn(0, 255)
             val base = y * w
             for (x in 0 until w) {
-                out[base + x] = (row[x] and 0x00FFFFFF) or (alpha shl 24)
+                val pixel = row[x]
+                val r = (((pixel shr 16) and 0xFF) * darken).roundToInt().coerceIn(0, 255)
+                val g = (((pixel shr 8) and 0xFF) * darken).roundToInt().coerceIn(0, 255)
+                val b = ((pixel and 0xFF) * darken).roundToInt().coerceIn(0, 255)
+                out[base + x] = (alpha shl 24) or (r shl 16) or (g shl 8) or b
             }
         }
         imageBitmapOf(out, w, h)

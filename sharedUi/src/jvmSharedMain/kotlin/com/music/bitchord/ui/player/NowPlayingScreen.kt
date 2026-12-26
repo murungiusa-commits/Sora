@@ -4301,8 +4301,15 @@ fun NowPlayingScreen(
                                     // the backdrop's own seam row faded in over its
                                     // bottom edge instead.
                                     if (videoFullBleed && videoSeamMesh != null) {
+                                        val seamFraction = if (playerBounds.height > 0) {
+                                            (with(density) { heroHeight.toPx() } / playerBounds.height)
+                                                .coerceIn(0f, 1f)
+                                        } else {
+                                            0f
+                                        }
                                         MeshSeamFade(
                                             mesh = videoSeamMesh,
+                                            scrimAtSeam = backdropScrimAt(seamFraction),
                                             modifier = Modifier
                                                 .align(Alignment.BottomCenter)
                                                 .fillMaxWidth()

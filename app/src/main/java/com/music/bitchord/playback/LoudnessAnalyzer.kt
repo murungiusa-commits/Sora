@@ -64,10 +64,15 @@ object LocalLoudness {
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
     }
 
-    /** Whether [mediaId] already has a local figure, from memory or from an earlier session. */
+    /**
+     * Whether [mediaId] already has a *measured* local figure, from memory or
+     * from an earlier session. A streamed YouTube figure does not count: a
+     * downloaded file is still measured once so its own loudness wins over the
+     * catalogue estimate.
+     */
     fun isKnown(context: Context, mediaId: String): Boolean {
         init(context)
-        return values.containsKey(mediaId) || StreamResolver.loudnessDbFor(mediaId) != null
+        return values.containsKey(mediaId)
     }
 }
 
@@ -91,14 +96,14 @@ object LoudnessAnalyzer {
      * buffer at a time: no whole-track PCM array is kept in memory, which
      * matters on the 32-bit devices this build targets.
      */
-    fun measureLoudnessDb(context: Context, uri: String): Double? {
+    fun measureLoudnessDb(context: Context, uri: String, durationSeconds: Double = 0.0): Double? {
         val parsed = runCatching { Uri.parse(uri) }.getOrNull() ?: return null
         val source = LocalAudioSource.open(context.contentResolver, parsed) ?: run {
             Log.w(TAG, "Cannot open $uri for loudness measurement")
             return null
         }
         return try {
-            val lufs = measureLufs(context, source) ?: run {
+            val lufs = measureLufs(context, source, durationSeconds) ?: run {
                 Log.w(TAG, "Could not measure loudness for $uri")
                 return null
             }
@@ -120,8 +125,12 @@ object LoudnessAnalyzer {
      * a 32-bit phone, and gating the windows together still gives the same
      * integrated figure for the track's recording level.
      */
-    private fun measureLufs(context: Context, source: MediaDataSource): Double? {
-        val duration = AudioDecoder.containerDurationSeconds(source) ?: return null
+    private fun measureLufs(context: Context, source: MediaDataSource, fallbackSeconds: Double): Double? {
+        // Some containers do not report a duration through MediaExtractor. The
+        // player's own length is a good fallback, so loudness still works there.
+        val duration = AudioDecoder.containerDurationSeconds(source)?.takeIf { it > 0.0 }
+            ?: fallbackSeconds.takeIf { it > 0.0 }
+            ?: return null
         if (duration <= 0.0) return null
         val meter = Bs1770Meter()
         var processedAny = false

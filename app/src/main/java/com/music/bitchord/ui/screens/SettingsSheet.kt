@@ -205,6 +205,7 @@ fun SettingsScreen(
     /** Opens [DriveBackupScreen], under Backup and Restore. */
     onDriveBackup: () -> Unit,
     onLyricsSources: () -> Unit,
+    onImportLyrics: () -> Unit = {},
     onTranslationLanguage: () -> Unit,
     onSources: () -> Unit,
     onListenTogether: () -> Unit,
@@ -758,9 +759,9 @@ fun SettingsScreen(
             row(exportDownloadsTitle, "music folder") {
                 SettingsSubRow(
                     title = exportDownloadsTitle,
-                    checked = exportDownloads,
-                    onCheckedChange = AppSettings::setExportDownloads,
-                    subtitle = "Music/BitChord".takeIf { exportDownloads },
+                    checked = true,
+                    onCheckedChange = {},
+                    subtitle = "Music/Sora",
                 )
             }
             val syncPlaylistsTitle = stringResource(R.string.sync_downloaded_playlists)
@@ -1887,6 +1888,15 @@ fun SettingsScreen(
                             .ifEmpty { stringResource(R.string.no_lyrics_sources_enabled) },
                         trailing = { Chevron() },
                         onClick = onLyricsSources,
+                    )
+                }
+                row("Import lyrics", "lrc", "local", "file", "custom", "lyrics") {
+                    SettingsRow(
+                        icon = SfIcons.Notes,
+                        title = "Import lyrics for playing song",
+                        subtitle = "Load an .lrc or .txt lyrics file",
+                        trailing = { Chevron() },
+                        onClick = onImportLyrics,
                     )
                 }
                 val translationLanguageTitle = stringResource(R.string.translation_language)

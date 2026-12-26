@@ -26,6 +26,11 @@ object LocalMediaRepository {
 
     private const val TAG = "BitChord"
     private const val MIN_LOCAL_MUSIC_DURATION_MS = 30_000L
+    private const val MIN_LOCAL_VIDEO_DURATION_MS = 30_000L
+
+    private val localVideoExtensions = setOf(
+        "mp4", "m4v", "mkv", "webm", "3gp", "mov", "avi", "ts",
+    )
 
     // `mp4` only ever reaches this list as an audio row — MediaStore files a
     // video .mp4 under Video, not Audio — so it is the audio-only MP4s Dolby
@@ -54,6 +59,21 @@ object LocalMediaRepository {
             ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.READ_MEDIA_AUDIO,
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.READ_EXTERNAL_STORAGE,
+            ) == PackageManager.PERMISSION_GRANTED
+        }
+    }
+
+    /** Whether local video files may be read (API 33+ has its own video permission). */
+    fun hasVideoPermission(context: Context): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.READ_MEDIA_VIDEO,
             ) == PackageManager.PERMISSION_GRANTED
         } else {
             ContextCompat.checkSelfPermission(
@@ -266,7 +286,95 @@ object LocalMediaRepository {
             }
         }.onFailure { Log.w(TAG, "Failed scanning device local music: ${it.message}") }
 
-        extraLocalMusic?.invoke(context, songs) ?: songs
+        val videos = if (hasVideoPermission(context)) scanLocalVideos(context) else emptyList()
+        val combined = songs + videos
+        extraLocalMusic?.invoke(context, combined) ?: combined
+    }
+
+    /**
+     * Local video files from the device, shown as playable music videos in the
+     * same Local Music list as audio. Only files of a real song length are kept.
+     */
+    private fun scanLocalVideos(context: Context): List<Song> {
+        val found = mutableListOf<Song>()
+        val treeUri = AppSettings.localMusicFolderUri.value
+        val chosen = if (treeUri.isBlank()) null else selectedFolder(treeUri)
+        runCatching {
+            val projection = arrayOf(
+                MediaStore.Video.Media._ID,
+                MediaStore.Video.Media.DISPLAY_NAME,
+                MediaStore.Video.Media.DURATION,
+                MediaStore.Video.Media.DATA,
+                MediaStore.Video.Media.DATE_ADDED,
+                MediaStore.Video.Media.DATE_MODIFIED,
+            )
+            val selection = "${MediaStore.Video.Media.DURATION} >= ?"
+            val args = arrayOf(MIN_LOCAL_VIDEO_DURATION_MS.toString())
+            context.contentResolver.query(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                projection,
+                selection,
+                args,
+                "${MediaStore.Video.Media.DATE_ADDED} DESC",
+            )?.use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
+                val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
+                val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
+                val dataCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATA)
+                val addedCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_ADDED)
+                val modifiedCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_MODIFIED)
+                while (cursor.moveToNext()) {
+                    val durationMs = cursor.getLong(durationCol)
+                    val name = cursor.getString(nameCol).orEmpty()
+                    val path = cursor.getString(dataCol)
+                    if (!isEligibleLocalVideo(durationMs, name, path, treeUri, chosen)) continue
+                    val contentUri = ContentUris.withAppendedId(
+                        MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                        cursor.getLong(idCol),
+                    ).toString()
+                    val tags = ScannedTags(
+                        albumName = null,
+                        artworkUrl = null,
+                        dateAddedSeconds = cursor.getLong(addedCol),
+                        dateModifiedSeconds = cursor.getLong(modifiedCol),
+                    )
+                    val song = buildSongFromUri(context, contentUri, name, tags)
+                    found.add(
+                        song.copy(
+                            videoId = contentUri,
+                            isVideo = true,
+                            isVideoOrigin = true,
+                            localUri = contentUri,
+                            localPath = path,
+                            localDateAddedSeconds = tags.dateAddedSeconds,
+                            localDateModifiedSeconds = tags.dateModifiedSeconds,
+                            trackNumber = null,
+                        ),
+                    )
+                }
+            }
+        }.onFailure { Log.w(TAG, "Failed scanning device local videos: ${it.message}") }
+        return found
+    }
+
+    private fun isEligibleLocalVideo(
+        durationMs: Long,
+        displayName: String,
+        path: String?,
+        treeUri: String,
+        chosen: SelectedFolder?,
+    ): Boolean {
+        if (durationMs in 1 until MIN_LOCAL_VIDEO_DURATION_MS) return false
+        val fileName = path?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: displayName
+        val extension = fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        if (extension !in localVideoExtensions) return false
+        if (treeUri.isNotBlank() && !isInFolder(path, chosen)) return false
+        val normalized = path?.replace('\\', '/')?.lowercase(Locale.ROOT) ?: return true
+        if (nonMusicPathSegments.any(normalized::contains)) return false
+        // Camera recordings and messaging-app clips are not music videos.
+        if (normalized.contains("/dcim/") || normalized.contains("/camera/") ||
+            normalized.contains("/telegram/") || normalized.contains("/android/data/")) return false
+        return true
     }
 
     private val AUDIO_PROJECTION = arrayOf(
