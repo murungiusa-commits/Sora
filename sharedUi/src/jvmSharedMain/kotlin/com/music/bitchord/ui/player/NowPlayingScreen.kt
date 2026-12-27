@@ -3713,11 +3713,11 @@ fun NowPlayingScreen(
                             if (videoFullBleed && playerBounds.width > 0 && playerBounds.height > 0) {
                                 val left = -(playerBounds.width - boxWidthPx) / 2f
                                 val full = Rect(
-                                    offset = Offset(left, bannerTopPx),
+                                    offset = Offset(left, bannerTopPx.toFloat()),
                                     size = Size(playerBounds.width.toFloat(), playerBounds.height.toFloat()),
                                 )
-                                val thumbW = thumbWidth.roundToPx().toFloat()
-                                val thumbH = THUMB_SIZE.roundToPx().toFloat()
+                                val thumbW = with(density) { thumbWidth.roundToPx().toFloat() }
+                                val thumbH = with(density) { THUMB_SIZE.roundToPx().toFloat() }
                                 val thumb = Rect(Offset(fromStart(0f, thumbW), 0f), Size(thumbW, thumbH))
                                 return lerp(full, thumb, p())
                             }
@@ -3790,6 +3790,7 @@ fun NowPlayingScreen(
                         // it docks.
                         fun sleeveShown(): Float = bannerShown() * dockT()
                         fun sleeveCorner(): Dp {
+                            if (videoFullBleed && !docking()) return 0.dp
                             val corner = 8.dp * (1f - sleeveShown())
                             val t = dockT()
                             return if (dock == null || t >= 1f) corner else lerp(dock.miniArtCorner(), corner, t)
