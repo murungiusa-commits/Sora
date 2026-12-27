@@ -121,7 +121,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.2.118"
+          TAG="v1.2.119"
           APK=$(ls app/build/outputs/apk/prod/release/*armeabi-v7a*.apk | head -1)
           cp "$APK" "$RUNNER_TEMP/sora-armv7-$TAG.apk"
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
@@ -131,7 +131,7 @@ jobs:
               --repo "${{ github.repository }}" \
               --target "${{ github.sha }}" \
               --title "Sora $TAG (armeabi-v7a)" \
-              --notes "What's new in v1.2.118: the borderless video fade now always ends in the backdrop colour, with a fallback while the artwork mesh loads, so no black band or hard line shows under the zoomed video; the video card no longer keeps the previous video's shape; music video pictures are resolved ahead of time (current track and the next one) so the picture starts closer to the audio; every music video row and card now shows a small VIDEO badge with a play triangle; downloads always go to Music/Sora, the saved message now says Music/Sora, and older downloads kept in app storage or Music/BitChord are moved into Music/Sora on launch; Local Music has a music folder row at the top to choose the folder (and clear it), and without a chosen folder only videos inside Music are shown, not films or recordings from other folders. Plus all previous features."
+              --notes "What's new in v1.2.119: videos always fill the whole player in borderless mode (like a movie app's fill option) and the black seam line is gone while loading, playing, or zooming; video playback sync and smoothness improved (720p default, faster alignment and start, quicker large-drift correction, local videos play as video); Recents now keeps the VIDEO tag and plays the video rather than audio-only; downloading a music video saves the actual MP4 video with audio (in Movies/Sora) instead of audio only; songs and videos copied into the downloads folder from another phone are read automatically so you can migrate without redownloading; Local Music has a separate video folder picker (and Settings has it too); loudness normalization is now built into Sound Shaping — turn Sound Shaping on and use its Loudness slider to trim loudness, and it now works for local files and downloads as well as streams; the old loudness normalization rows are removed; swipe down on the mini player (outside the music page) to stop and dismiss playback; plus all previous features."
           fi
 
       # Tests run after the APK is built and uploaded, so a known failing test

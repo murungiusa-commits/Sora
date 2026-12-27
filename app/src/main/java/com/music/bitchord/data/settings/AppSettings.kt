@@ -804,7 +804,7 @@ object AppSettings {
      * Show a music video edge to edge like the full-bleed cover art, fading into
      * the background before the controls, instead of inside a framed card.
      */
-    val borderlessVideo = MutableStateFlow(false)
+    val borderlessVideo = MutableStateFlow(true)
 
     /**
      * Low-end video mode: caps video at 360p and 30 fps, and drops background
@@ -931,6 +931,9 @@ object AppSettings {
 
     /** Empty means every MediaStore folder; otherwise this is a persisted SAF tree URI. */
     val localMusicFolderUri = MutableStateFlow("")
+
+    /** Empty means the Music folder is scanned for videos; otherwise a persisted SAF tree URI. */
+    val localVideoFolderUri = MutableStateFlow("")
 
     // ── WebDAV ────────────────────────────────────────────────────────────
 
@@ -1450,7 +1453,7 @@ object AppSettings {
         fullScreenVideoControlsAutoHide.value = prefs.getBoolean(KEY_FULL_SCREEN_VIDEO_CONTROLS_AUTO_HIDE, false)
         showMusicVideoPicture.value = prefs.getBoolean(KEY_SHOW_MUSIC_VIDEO_PICTURE, true)
         showVideoFullscreenButton.value = prefs.getBoolean(KEY_SHOW_VIDEO_FULLSCREEN_BUTTON, true)
-        borderlessVideo.value = prefs.getBoolean(KEY_BORDERLESS_VIDEO, false)
+        borderlessVideo.value = prefs.getBoolean(KEY_BORDERLESS_VIDEO, true)
         lowEndVideoMode.value = prefs.getBoolean(KEY_LOW_END_VIDEO_MODE, false)
         showVideoQualityButton.value = prefs.getBoolean(KEY_SHOW_VIDEO_QUALITY_BUTTON, true)
         videoTapTogglesBorderless.value = prefs.getBoolean(KEY_VIDEO_TAP_BORDERLESS, true)
@@ -1510,6 +1513,7 @@ object AppSettings {
             ?: LibrarySort.DEFAULT
         detailSongSorts.value = readDetailSongSorts()
         localMusicFolderUri.value = prefs.getString(KEY_LOCAL_MUSIC_FOLDER_URI, "").orEmpty()
+        localVideoFolderUri.value = prefs.getString(KEY_LOCAL_VIDEO_FOLDER_URI, "").orEmpty()
         webdavUrl.value = prefs.getString(KEY_WEBDAV_URL, "").orEmpty()
         webdavUsername.value = prefs.getString(KEY_WEBDAV_USERNAME, "").orEmpty()
         webdavPassword.value = authStore.webdavPassword.orEmpty()
@@ -2838,6 +2842,11 @@ object AppSettings {
         prefs.edit().putString(KEY_LOCAL_MUSIC_FOLDER_URI, value).apply()
     }
 
+    fun setLocalVideoFolderUri(value: String) {
+        localVideoFolderUri.value = value
+        prefs.edit().putString(KEY_LOCAL_VIDEO_FOLDER_URI, value).apply()
+    }
+
     fun setWebDavUrl(value: String) {
         val normalized = value.trim().trimEnd('/')
         webdavUrl.value = normalized
@@ -3063,6 +3072,7 @@ object AppSettings {
         "downloaded_tracks_metadata",
         "downloaded_collections",
         KEY_LOCAL_MUSIC_FOLDER_URI,
+        KEY_LOCAL_VIDEO_FOLDER_URI,
         KEY_LAST_VERSION_CODE,
         KEY_ONBOARDING_COMPLETE,
         KEY_COVER_SETUP_COMPLETE,
@@ -3256,6 +3266,7 @@ object AppSettings {
     private const val KEY_LOCAL_MUSIC_VIEW_TYPE = "local_music_view_type"
     private const val KEY_DOWNLOADED_MUSIC_VIEW_TYPE = "downloaded_music_view_type"
     private const val KEY_LOCAL_MUSIC_FOLDER_URI = "local_music_folder_uri"
+    private const val KEY_LOCAL_VIDEO_FOLDER_URI = "local_video_folder_uri"
     private const val KEY_WEBDAV_URL = "webdav_url"
     private const val KEY_WEBDAV_USERNAME = "webdav_username"
     private const val KEY_SMB_HOST = "smb_host"

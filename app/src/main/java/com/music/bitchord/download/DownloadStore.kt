@@ -61,6 +61,9 @@ object DownloadStore {
 
     private val relativePath = "${Environment.DIRECTORY_MUSIC}/$FOLDER"
 
+    /** Videos live in Movies/Sora: MediaStore's video collection refuses Music/. */
+    private val videoRelativePath = "${Environment.DIRECTORY_MOVIES}/$FOLDER"
+
     /**
      * Whether saving needs `WRITE_EXTERNAL_STORAGE` asked for at runtime.
      *
@@ -157,14 +160,20 @@ object DownloadStore {
     fun existing(context: Context, name: String): Uri? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             mediaStoreEntry(context, name)
+                ?: mediaStoreEntryIn(context, name, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
         } else {
             legacyFile(name).takeIf { it.exists() }?.let(Uri::fromFile)
+                ?: legacyVideoFile(name).takeIf { it.exists() }?.let(Uri::fromFile)
         }
 
     @RequiresApi(Build.VERSION_CODES.Q)
-    private fun mediaStoreEntry(context: Context, name: String): Uri? = runCatching {
+    private fun mediaStoreEntry(context: Context, name: String): Uri? =
+        mediaStoreEntryIn(context, name, MediaStore.Audio.Media.EXTERNAL_CONTENT_URI)
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun mediaStoreEntryIn(context: Context, name: String, collection: Uri): Uri? = runCatching {
         context.contentResolver.query(
-            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            collection,
             arrayOf(MediaStore.MediaColumns._ID),
             "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND " +
                 "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
@@ -172,7 +181,7 @@ object DownloadStore {
             null,
         )?.use { cursor ->
             if (!cursor.moveToFirst()) return@use null
-            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI.buildUpon()
+            collection.buildUpon()
                 .appendPath(cursor.getLong(0).toString())
                 .build()
         }
@@ -267,12 +276,12 @@ object DownloadStore {
      *   made — a failure worth surfacing, since every one of them means the
      *   download cannot start rather than that it might not finish.
      */
-    fun begin(context: Context, name: String, mimeType: String): Pending {
+    fun begin(context: Context, name: String, mimeType: String, isVideo: Boolean = false): Pending {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, name)
                 put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
-                put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, if (isVideo) videoRelativePath else relativePath)
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
             // A MIME type the audio collection doesn't recognise is not a null
@@ -282,16 +291,17 @@ object DownloadStore {
             // [storable] or from the stream resolver, so landing in this branch
             // means one of those two is wrong about this device — worth saying
             // in those words the first time it happens again.
+            val collection = if (isVideo) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
             val uri = runCatching {
-                context.contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
+                context.contentResolver.insert(collection, values)
             }.getOrElse { cause ->
                 Log.w(TAG, "the media store refused $mimeType for $name: ${cause.message}")
-                error("Android won't store ${name.substringAfterLast('.', mimeType)} files in Music")
-            } ?: error("Could not create $name in Music")
+                error("Android won't store ${name.substringAfterLast('.', mimeType)} files in ${if (isVideo) "Movies" else "Music"}")
+            } ?: error("Could not create $name in ${if (isVideo) "Movies" else "Music"}")
             return Pending(context, uri, name, part = null, target = null)
         }
 
-        val target = legacyFile(name)
+        val target = if (isVideo) legacyVideoFile(name) else legacyFile(name)
         val folder = target.parentFile ?: error("No Music folder on this device")
         if (!folder.exists() && !folder.mkdirs()) error("Could not create ${folder.path}")
         val part = File(folder, "$name.part")
@@ -302,6 +312,12 @@ object DownloadStore {
     @Suppress("DEPRECATION")
     private fun legacyFile(name: String) = File(
         File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), FOLDER),
+        name,
+    )
+
+    @Suppress("DEPRECATION")
+    private fun legacyVideoFile(name: String) = File(
+        File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), FOLDER),
         name,
     )
 
@@ -342,7 +358,8 @@ object DownloadStore {
             else -> null
         } ?: return@runCatching false
         val normalized = location.replace('\\', '/').lowercase(Locale.ROOT)
-        normalized.contains("/music/$FOLDER/") || normalized.startsWith("music/$FOLDER")
+        normalized.contains("/music/$FOLDER/") || normalized.startsWith("music/$FOLDER") ||
+            normalized.contains("/movies/$FOLDER/") || normalized.startsWith("movies/$FOLDER")
     }.getOrDefault(false)
 
 }

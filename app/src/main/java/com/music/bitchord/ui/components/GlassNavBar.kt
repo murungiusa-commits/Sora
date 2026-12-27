@@ -113,6 +113,8 @@ fun GlassNavBar(
     dock: PlayerDock? = null,
     /** Dragging the bar's player up into the full player. */
     pull: MiniPlayerPull? = null,
+    /** Swiping the bar's player down: stop playback and dismiss it. */
+    onDismiss: (() -> Unit)? = null,
     /** False while the expanded player covers either accessory density. */
     animationsActive: Boolean = true,
     modifier: Modifier = Modifier,
@@ -179,6 +181,7 @@ fun GlassNavBar(
                     onBlockedControl = onBlockedControl,
                     dock = dock,
                     pull = pull,
+                    onDismiss = onDismiss,
                     modifier = accessoryModifier.then(glassSurface()),
                     autoMixArtwork = autoMixArtwork,
                 )
@@ -201,6 +204,7 @@ fun GlassNavBar(
                     onBlockedControl = onBlockedControl,
                     dock = dock,
                     pull = pull,
+                    onDismiss = onDismiss,
                     modifier = accessoryModifier.fillMaxWidth().then(glassSurface()),
                     autoMixArtwork = autoMixArtwork,
                 )
@@ -324,6 +328,7 @@ private fun GlassNowPlaying(
     onBlockedControl: () -> Unit,
     dock: PlayerDock?,
     pull: MiniPlayerPull?,
+    onDismiss: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)?,
 ) {
@@ -380,6 +385,7 @@ private fun GlassNowPlaying(
                     haptics.play(Haptic.SkipPrevious)
                     onPrevious()
                 },
+                onDismiss = onDismiss,
                 locked = controlsLocked,
                 onBlocked = onBlockedControl,
             )

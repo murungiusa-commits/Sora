@@ -924,6 +924,10 @@
     </plurals>
     <string name="all_audio_folders">All audio folders</string>
     <string name="local_music_folder">Local music folder</string>
+    <string name="local_video_folder">Local video folder</string>
+    <string name="all_video_folders">All video folders</string>
+    <string name="use_all_video_folders">Use all video folders</string>
+    <string name="use_all_video_folders_subtitle">Remove the folder limit and scan videos across the device</string>
     <string name="sort_music">Sort music</string>
     <string name="sort_title_ascending">Alphabetical (A to Z)</string>
     <string name="sort_title_descending">Alphabetical (Z to A)</string>

@@ -154,6 +154,12 @@ class LocalFolder(
     val onPickLocalMusicFolder: (() -> Unit)? = null,
     /** Local Music only: goes back to reading every folder. */
     val onClearLocalMusicFolder: (() -> Unit)? = null,
+    /** Local Music only: the chosen video folder's name, or null when the Music folder is read. */
+    val localVideoFolderLabel: String? = null,
+    /** Local Music only: opens the folder picker for the video folder to scan. */
+    val onPickLocalVideoFolder: (() -> Unit)? = null,
+    /** Local Music only: goes back to scanning the Music folder for videos. */
+    val onClearLocalVideoFolder: (() -> Unit)? = null,
 )
 
 enum class LocalFolderTab {
@@ -313,6 +319,49 @@ internal fun LazyListScope.localFolderItems(
                     if (folder.localMusicFolderLabel != null) {
                         TextButton(onClick = clear) {
                             Text(stringResource(R.string.use_all_audio_folders))
+                        }
+                    }
+                }
+            }
+            FolderDivider(palette)
+        }
+    }
+    folder.onPickLocalVideoFolder?.let { pick ->
+        item(key = "video-folder-picker") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = PAGE_GUTTER, vertical = 4.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = pick)
+                    .padding(horizontal = 4.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Rounded.Folder,
+                    contentDescription = null,
+                    tint = palette.accent,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.local_video_folder),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = palette.onBackground,
+                    )
+                    Text(
+                        text = folder.localVideoFolderLabel ?: stringResource(R.string.all_video_folders),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.onBackgroundVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                folder.onClearLocalVideoFolder?.let { clear ->
+                    if (folder.localVideoFolderLabel != null) {
+                        TextButton(onClick = clear) {
+                            Text(stringResource(R.string.use_all_video_folders))
                         }
                     }
                 }

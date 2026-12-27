@@ -1116,6 +1116,7 @@ private fun BitChordApp(
     // taken again whenever the record of what's on disk changes.
     val savedDownloads by Downloads.saved.collectAsStateWithLifecycle()
     val localMusicFolderUri by AppSettings.localMusicFolderUri.collectAsStateWithLifecycle()
+    val localVideoFolderUri by AppSettings.localVideoFolderUri.collectAsStateWithLifecycle()
     val filterNonMusicAudio by AppSettings.filterNonMusicAudio.collectAsStateWithLifecycle()
     val webdavUrl by AppSettings.webdavUrl.collectAsStateWithLifecycle()
     val smbHost by AppSettings.smbHost.collectAsStateWithLifecycle()
@@ -1176,7 +1177,7 @@ private fun BitChordApp(
             viewModel.reloadLocalDetail(openPage.browseId)
         }
     }
-    LaunchedEffect(localMusicFolderUri, filterNonMusicAudio) {
+    LaunchedEffect(localMusicFolderUri, localVideoFolderUri, filterNonMusicAudio) {
         val open = topDetail?.browseId
         if (open == "local:all" || LocalGroups.folderOf(open) == "local:all") {
             viewModel.reloadLocalDetail(open!!)
@@ -2353,6 +2354,19 @@ private fun BitChordApp(
             )
         }
         AppSettings.setLocalMusicFolderUri(folder.toString())
+        viewModel.reloadLocalDetail("local:all")
+    }
+    val localVideoFolderPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { folder ->
+        if (folder == null) return@rememberLauncherForActivityResult
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(
+                folder,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
+        }
+        AppSettings.setLocalVideoFolderUri(folder.toString())
         viewModel.reloadLocalDetail("local:all")
     }
     val mediaPermissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -3539,6 +3553,18 @@ private fun BitChordApp(
                                             viewModel.reloadLocalDetail("local:all")
                                         }
                                     } else null,
+                                    localVideoFolderLabel = if (isDevice) {
+                                        LocalMediaRepository.selectedFolderLabel(localVideoFolderUri)
+                                    } else null,
+                                    onPickLocalVideoFolder = if (isDevice) {
+                                        { localVideoFolderPicker.launch(null) }
+                                    } else null,
+                                    onClearLocalVideoFolder = if (isDevice && localVideoFolderUri.isNotBlank()) {
+                                        {
+                                            AppSettings.setLocalVideoFolderUri("")
+                                            viewModel.reloadLocalDetail("local:all")
+                                        }
+                                    } else null,
                                 )
                             } else {
                                 null
@@ -4413,6 +4439,7 @@ private fun BitChordApp(
                             onBlockedControl = showHostOnlyNotice,
                             dock = activeDock,
                             pull = playerSheetMotion.takeIf { !reducePlayerMotion },
+                            onDismiss = { controller?.stop(); showNowPlaying = false },
                             autoMixArtwork = miniArtwork,
                             useGlass = glassActive,
                             modifier = Modifier.fillMaxWidth(),
@@ -4444,6 +4471,7 @@ private fun BitChordApp(
                         onBlockedControl = showHostOnlyNotice,
                         dock = activeDock,
                         pull = playerSheetMotion.takeIf { !reducePlayerMotion },
+                        onDismiss = { controller?.stop(); showNowPlaying = false },
                         autoMixArtwork = miniArtwork,
                         hazeState = hazeState,
                         modifier = Modifier.fillMaxWidth(),
@@ -6793,6 +6821,7 @@ private fun NavBarSwitch(
     onNext: () -> Unit,
     onPrevious: () -> Unit,
     onExpand: () -> Unit,
+    onDismiss: (() -> Unit)? = null,
     controlsLocked: Boolean,
     onBlockedControl: () -> Unit,
     dock: com.music.bitchord.ui.player.PlayerDock?,
@@ -6821,6 +6850,7 @@ private fun NavBarSwitch(
             onBlockedControl = onBlockedControl,
             dock = dock,
             pull = pull,
+            onDismiss = onDismiss,
             modifier = modifier,
             onActiveTabTap = onActiveTabTap,
             autoMixArtwork = autoMixArtwork,
@@ -6853,6 +6883,7 @@ private fun SlimMiniPlayer(
     onBlockedControl: () -> Unit,
     dock: com.music.bitchord.ui.player.PlayerDock?,
     pull: com.music.bitchord.ui.components.MiniPlayerPull?,
+    onDismiss: (() -> Unit)? = null,
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)?,
     useGlass: Boolean,
     modifier: Modifier = Modifier,
@@ -6871,6 +6902,7 @@ private fun SlimMiniPlayer(
         onBlockedControl = onBlockedControl,
         dock = dock,
         pull = pull,
+        onDismiss = onDismiss,
         modifier = modifier,
         autoMixArtwork = autoMixArtwork,
         useGlass = useGlass,

@@ -142,6 +142,58 @@ object Downloader {
     }
 
     /**
+     * Fetch a googlevideo video URL in bounded ranges, with the resolver's own
+     * headers, into [sink]. Same pacing trick as [fetch] for audio.
+     */
+    suspend fun fetchVideoUrl(
+        url: String,
+        headers: Map<String, String>,
+        sink: OutputStream,
+        onProgress: (written: Long, total: Long) -> Unit,
+    ): Long = withContext(Dispatchers.IO) {
+        var position = 0L
+        var total = -1L
+        val buffer = ByteArray(BUFFER_BYTES)
+        while (true) {
+            coroutineContext.ensureActive()
+            val end = position + CHUNK_BYTES - 1
+            val request = Request.Builder().url(url)
+                .apply { headers.forEach { (name, value) -> header(name, value) } }
+                .header("Range", "bytes=$position-$end")
+                .build()
+            var stop = false
+            Http.client.newCall(request).execute().use { response ->
+                if (response.code !in 200..299) error("Download failed (HTTP ${response.code})")
+                if (total < 0) {
+                    total = response.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull() ?: -1L
+                    if (response.code == 200) {
+                        total = response.body?.contentLength()?.takeIf { it > 0 } ?: -1L
+                    }
+                }
+                val body = response.body ?: error("Download failed: empty response")
+                val source = body.byteStream()
+                var got = 0L
+                while (true) {
+                    coroutineContext.ensureActive()
+                    val read = source.read(buffer)
+                    if (read == -1) break
+                    sink.write(buffer, 0, read)
+                    got += read
+                    position += read
+                    onProgress(position, if (total > 0) total else position)
+                }
+                if (got == 0L) error("Download stalled at ${position}B")
+                if (response.code == 200) stop = true
+            }
+            if (stop) break
+            if (total > 0 && position >= total) break
+            if (total < 0) break
+        }
+        sink.flush()
+        position
+    }
+
+    /**
      * Fetch all of [url] into [sink], for a stream that isn't googlevideo's.
      *
      * Deliberately not a parameterised [fetch], on two counts that both matter:

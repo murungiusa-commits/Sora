@@ -108,8 +108,21 @@ jobs:
             adb shell mkdir -p /sdcard/Music || true
             adb push /tmp/SoraTest.mp4 /sdcard/Music/SoraTest.mp4 || true
             adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///storage/emulated/0/Music/SoraTest.mp4 || true
+            adb shell content call --uri content://media/external --method scan_volume --arg external_primary || true
             sleep 4
           fi
+          # Skip onboarding: mark the welcome pages complete in the app's own
+          # preferences so the screenshot script starts on the Home tab.
+          cat > /tmp/bitchord_settings.xml <<'XML'
+          <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+          <map>
+            <boolean name="onboarding_complete" value="true" />
+            <boolean name="cover_setup_complete" value="true" />
+          </map>
+          XML
+          adb push /tmp/bitchord_settings.xml /data/local/tmp/bitchord_settings.xml || true
+          adb shell run-as com.kisetsu.pro.dev mkdir -p shared_prefs || true
+          adb shell run-as com.kisetsu.pro.dev cp /data/local/tmp/bitchord_settings.xml shared_prefs/bitchord_settings.xml || true
           adb shell content query --uri content://media/external/video/media --projection _data > screens/media-probe.txt 2>&1 || true
           adb shell content query --uri content://media/external/audio/media --projection _data >> screens/media-probe.txt 2>&1 || true
           adb shell svc power stayon true || true

@@ -105,10 +105,10 @@ object MusicVideoEngine {
     private const val SYNC_EVERY_MS = 500L
 
     /** No second seek inside this, while the first is still landing. */
-    private const val SEEK_COOLDOWN_MS = 8_000L
+    private const val SEEK_COOLDOWN_MS = 1_500L
 
     /** Drift after buffering that the first aligned frame corrects at once. */
-    private const val INITIAL_DRIFT_MS = 250L
+    private const val INITIAL_DRIFT_MS = 80L
 
     /** Low-end video mode: ceiling height, frame rate and bitrate. */
     private const val LOW_END_HEIGHT = 360
@@ -460,9 +460,7 @@ object MusicVideoEngine {
 
     /** Local video that needs no network resolution. */
     private fun isLocalVideo(song: Song): Boolean =
-        song.localUri != null && song.isVideo &&
-            (song.videoId.startsWith("content://") || song.videoId.startsWith("file://") ||
-                song.videoId.startsWith("local-video:"))
+        song.localUri != null && song.isVideo
 
     /** Warms the resolved stream for [song] so its first frame can come sooner. */
     private fun prefetch(song: Song) {
@@ -677,10 +675,7 @@ object MusicVideoEngine {
         val videoId = song.videoId
         unload()
         loadedId = videoId
-        loadedLocalUri = song.localUri?.takeIf {
-            song.isVideo && (videoId.startsWith("content://") || videoId.startsWith("file://") ||
-                videoId.startsWith("local-video:"))
-        }
+        loadedLocalUri = song.localUri?.takeIf { song.isVideo }
         val localUri = loadedLocalUri
         if (localUri != null) {
             val exo = player ?: return
@@ -831,8 +826,11 @@ object MusicVideoEngine {
             }
         }
         val drift = exo.currentPosition - audioPos
-        if (abs(drift) > SEEK_DRIFT_MS && now - lastSeekAt > SEEK_COOLDOWN_MS) {
-            seek(exo, audioPos + seekLeadMs)
+        if (abs(drift) > SEEK_DRIFT_MS && (now - lastSeekAt > SEEK_COOLDOWN_MS || abs(drift) > 3_000L)) {
+            // A big gap (a long buffer or a fresh surface) is corrected at
+            // once instead of waiting on the cooldown.
+            seek(exo, (audioPos + seekLeadMs).coerceAtLeast(0L))
+            pendingAlign = true
             setSpeed(exo, speed)
         } else if (abs(drift) > NUDGE_DEADBAND_MS) {
             // Ahead of the audio: run a little slower. Behind: a little faster.
@@ -859,8 +857,8 @@ object MusicVideoEngine {
     private const val MIN_VIDEO_ASPECT = 1.2f
 
     /** Where Auto opens, as on the web player: the top of YouTube's H.264 ladder. */
-    private const val AUTO_HEIGHT = 1080
-    private const val METERED_HEIGHT = 480
+    private const val AUTO_HEIGHT = 720
+    private const val METERED_HEIGHT = 360
     private const val KEY_QUALITY = "quality"
 
     /** Heights a failed decode falls down, tallest first. */
@@ -892,7 +890,7 @@ object MusicVideoEngine {
      * How long the usual picture ask has before visionOS starts beside it.
      * A working one answers in well under a second, PO token included.
      */
-    private const val VISIONOS_DELAY_MS = 2_000L
+    private const val VISIONOS_DELAY_MS = 900L
 
     private val NEWPIPE_REASONS = setOf(
         StreamResolveException.Reason.UNAVAILABLE,

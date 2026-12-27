@@ -8271,6 +8271,10 @@ class PlaybackService : MediaLibraryService() {
             processor.trebleDb = treble
             processor.vocalDb = vocal
         }
+        // Sound Shaping owns loudness normalization now: switching it on (and
+        // changing the Loudness slider) re-arms the loudness stage and starts
+        // measuring the local file if it has no figure yet.
+        player?.let { setupLoudness(it.currentMediaItem?.mediaId) }
     }
 
     /**
@@ -8293,19 +8297,17 @@ class PlaybackService : MediaLibraryService() {
         ?: 1f
 
     private fun loudnessGainMb(mediaId: String?): Int? {
+        // Loudness normalization lives inside Sound Shaping now: it runs while
+        // Sound Shaping is on, levelling every track (stream or local file) to
+        // the target, and its Loudness slider is the dB trim on top.
+        if (!AppSettings.soundShapingEnabled.value) return null
         if (AppSettings.loudnessOffOnSpeaker.value &&
             AudioOutputStatus.current.value.routeKind == AudioRouting.Kind.PHONE
         ) return null
         val id = mediaId?.takeIf { it.isNotBlank() } ?: return null
-        val youtubeDb = if (AppSettings.loudnessNormalization.value) {
-            StreamResolver.loudnessDbFor(id)
-        } else null
-        val localDb = if (AppSettings.localLoudnessNormalization.value) {
-            LocalLoudness.loudnessDbFor(id)
-        } else null
         // A measured local/downloaded figure is exact for the file on disk, so
         // it wins over YouTube's catalogue estimate; streams still use that.
-        val loudnessDb = localDb ?: youtubeDb ?: return null
+        val loudnessDb = LocalLoudness.loudnessDbFor(id) ?: StreamResolver.loudnessDbFor(id) ?: return null
         return (-loudnessDb * 100.0).roundToInt().coerceIn(MIN_LOUDNESS_GAIN_MB, MAX_LOUDNESS_GAIN_MB)
     }
 
@@ -8345,7 +8347,7 @@ class PlaybackService : MediaLibraryService() {
      * timer is needed.
      */
     private fun scheduleLocalLoudness(mediaId: String?, uri: String?, durationMs: Long = 0L) {
-        if (!AppSettings.localLoudnessNormalization.value) return
+        if (!AppSettings.soundShapingEnabled.value) return
         val id = mediaId?.takeIf { it.isNotBlank() } ?: return
         val localUri = uri?.takeIf { it.isNotBlank() } ?: return
         if (LocalLoudness.isKnown(applicationContext, id)) return

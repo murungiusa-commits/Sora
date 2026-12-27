@@ -297,7 +297,7 @@ object LocalMediaRepository {
      */
     private fun scanLocalVideos(context: Context): List<Song> {
         val found = mutableListOf<Song>()
-        val treeUri = AppSettings.localMusicFolderUri.value
+        val treeUri = AppSettings.localVideoFolderUri.value
         val chosen = if (treeUri.isBlank()) null else selectedFolder(treeUri)
         runCatching {
             val projection = arrayOf(
@@ -374,9 +374,10 @@ object LocalMediaRepository {
         // Without a chosen folder, only videos in the device's Music folder are
         // treated as music videos. Files in Movies, Downloads and elsewhere are
         // left alone unless the listener picks that folder explicitly.
-        if (treeUri.isBlank() && !normalized.contains("/music/")) return false
+        val downloadsVideos = "/movies/${DownloadStore.FOLDER.lowercase(Locale.ROOT)}/"
+        if (treeUri.isBlank() && !normalized.contains("/music/") && !normalized.contains(downloadsVideos)) return false
         // Camera recordings, films and messaging-app clips are not music videos.
-        if (normalized.contains("/movies/") || normalized.contains("/dcim/") ||
+        if ((normalized.contains("/movies/") && !normalized.contains(downloadsVideos)) || normalized.contains("/dcim/") ||
             normalized.contains("/camera/") || normalized.contains("/telegram/") ||
             normalized.contains("/android/data/")) return false
         return true

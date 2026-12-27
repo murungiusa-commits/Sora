@@ -347,6 +347,7 @@ fun SettingsScreen(
     val smartVersionAlignment by AppSettings.smartVersionAlignment.collectAsStateWithLifecycle()
     val filterNonMusicAudio by AppSettings.filterNonMusicAudio.collectAsStateWithLifecycle()
     val localMusicFolderUri by AppSettings.localMusicFolderUri.collectAsStateWithLifecycle()
+    val localVideoFolderUri by AppSettings.localVideoFolderUri.collectAsStateWithLifecycle()
     val highPerformanceMode by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
     val performanceRefreshRate by AppSettings.performanceRefreshRate.collectAsStateWithLifecycle()
     val currentDisplay = LocalView.current.display
@@ -418,6 +419,18 @@ fun SettingsScreen(
             )
         }
         AppSettings.setLocalMusicFolderUri(folder.toString())
+    }
+    val localVideoFolderPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { folder ->
+        if (folder == null) return@rememberLauncherForActivityResult
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(
+                folder,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
+        }
+        AppSettings.setLocalVideoFolderUri(folder.toString())
     }
 
     /**
@@ -889,47 +902,13 @@ fun SettingsScreen(
                     )
                 }
             }
-            val loudnessTitle = stringResource(R.string.loudness_normalization)
-            row(loudnessTitle, "loudness", "volume", "normalize", "replaygain", "lufs") {
-                BypassedByBitPerfect(bitPerfectReady) {
-                    SettingsRow(
-                        icon = SfIcons.VolumeUp,
-                        title = loudnessTitle,
-                        subtitle = stringResource(R.string.loudness_normalization_subtitle),
-                        trailing = {
-                            IosSwitch(
-                                checked = loudnessNormalization,
-                                onCheckedChange = AppSettings::setLoudnessNormalization,
-                            )
-                        },
-                        onClick = { AppSettings.setLoudnessNormalization(!loudnessNormalization) },
-                    )
-                }
-            }
-            val localLoudnessTitle = stringResource(R.string.local_loudness_normalization)
-            row(localLoudnessTitle, "loudness", "local", "files", "downloads", "normalize", "replaygain", "lufs") {
-                BypassedByBitPerfect(bitPerfectReady) {
-                    SettingsRow(
-                        icon = SfIcons.VolumeUp,
-                        title = localLoudnessTitle,
-                        subtitle = stringResource(R.string.local_loudness_normalization_subtitle),
-                        trailing = {
-                            IosSwitch(
-                                checked = localLoudnessNormalization,
-                                onCheckedChange = AppSettings::setLocalLoudnessNormalization,
-                            )
-                        },
-                        onClick = { AppSettings.setLocalLoudnessNormalization(!localLoudnessNormalization) },
-                    )
-                }
-            }
             row("Sound Shaping", "sound", "bass", "treble", "vocal", "gain", "loud", "quiet") {
                 BypassedByBitPerfect(bitPerfectReady) {
                     Column(Modifier.fillMaxWidth()) {
                         SettingsRow(
                             icon = SfIcons.Tune,
                             title = "Sound Shaping",
-                            subtitle = "Tune loudness, bass, treble, and vocals",
+                            subtitle = "Normalize loudness; tune bass, treble, and vocals",
                             trailing = {
                                 IosSwitch(checked = soundShapingEnabled, onCheckedChange = AppSettings::setSoundShapingEnabled)
                             },
@@ -992,16 +971,6 @@ fun SettingsScreen(
                     },
                     onClick = { AppSettings.setLowEndVideoMode(!lowEndVideoMode) },
                 )
-            }
-            val loudnessSpeakerTitle = stringResource(R.string.loudness_off_on_speaker)
-            row(loudnessSpeakerTitle, "loudness", "speaker", "normalize") {
-                BypassedByBitPerfect(bitPerfectReady) {
-                    SettingsSubRow(
-                        title = loudnessSpeakerTitle,
-                        checked = loudnessOffOnSpeaker,
-                        onCheckedChange = AppSettings::setLoudnessOffOnSpeaker,
-                    )
-                }
             }
             // Automix decides its own length from each pair of tracks —
             // tempo, key, structure — so it replaces the manual slider rather
@@ -1984,6 +1953,27 @@ fun SettingsScreen(
                         ?: stringResource(R.string.all_audio_folders),
                     onClick = { localMusicFolderPicker.launch(null) },
                 )
+            }
+            val localVideoFolderTitle = stringResource(R.string.local_video_folder)
+            row(localVideoFolderTitle, "video", "folder", "local", "files") {
+                SettingsRow(
+                    icon = SfIcons.Folder,
+                    title = localVideoFolderTitle,
+                    subtitle = LocalMediaRepository.selectedFolderLabel(localVideoFolderUri)
+                        ?: stringResource(R.string.all_video_folders),
+                    onClick = { localVideoFolderPicker.launch(null) },
+                )
+            }
+            if (localVideoFolderUri.isNotBlank()) {
+                val useAllVideoFoldersTitle = stringResource(R.string.use_all_video_folders)
+                row(useAllVideoFoldersTitle, "video", "folder") {
+                    SettingsRow(
+                        icon = SfIcons.Video,
+                        title = useAllVideoFoldersTitle,
+                        subtitle = stringResource(R.string.use_all_video_folders_subtitle),
+                        onClick = { AppSettings.setLocalVideoFolderUri("") },
+                    )
+                }
             }
             val uploadSongsTitle = stringResource(R.string.upload_your_songs)
             row(uploadSongsTitle, "upload", "personal", "own songs", "files") {

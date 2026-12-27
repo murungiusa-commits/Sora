@@ -1,13 +1,17 @@
 package com.music.bitchord.download
 
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
+import android.os.Environment
+import android.provider.MediaStore
 import android.content.SharedPreferences
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import com.music.bitchord.data.DebugLog as Log
 import androidx.core.content.ContextCompat
+import com.music.bitchord.data.innertube.InnerTubeXResolver
 import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
@@ -667,6 +671,7 @@ object Downloads {
         uri: Uri,
         downloadFormat: String? = null,
         artworkUri: String? = null,
+        isVideo: Boolean = false,
     ) {
         val ids = setOf(asked.videoId, fetched.videoId)
         // MediaStore supplies this for exported downloads, but app-private and
@@ -705,6 +710,7 @@ object Downloads {
             uri = uri.toString(),
             downloadFormat = downloadFormat,
             dateAddedSeconds = dateAddedSeconds,
+            isVideo = isVideo,
         )
         val metaFetched = SavedSongMetadata(
             videoId = fetched.videoId,
@@ -716,6 +722,7 @@ object Downloads {
             uri = uri.toString(),
             downloadFormat = downloadFormat,
             dateAddedSeconds = dateAddedSeconds,
+            isVideo = isVideo,
         )
         record(
             saved = { it + ids.associateWith { id -> uri.toString() } },
@@ -795,6 +802,7 @@ object Downloads {
                         downloadFormat = downloadFormat,
                         localDateAddedSeconds = dateAddedSeconds,
                         localDateModifiedSeconds = dateModifiedSeconds,
+                        isVideo = meta.isVideo,
                     )
                 )
             } else {
@@ -819,7 +827,95 @@ object Downloads {
                 },
             )
         }
-        result
+        // Files copied into the downloads folder from another phone (or left
+        // behind by an install whose record is gone) are still downloads: read
+        // them straight off the media index so they play and can be migrated
+        // without downloading them again.
+        val knownUris = result.mapNotNull { it.localUri }.toSet() + metaMap.values.map { it.uri }
+        val adopted = adoptUnrecordedFiles(context, knownUris)
+        (result + adopted).distinctBy { it.localUri ?: it.videoId }
+    }
+
+    /**
+     * Songs and videos sitting in the app's shared download folders that the
+     * app's own record does not name. Their filename (`Artist - Title.ext`) is
+     * the same one [DownloadStore.fileNameFor] writes, so it is enough to
+     * rebuild a playable row for them.
+     */
+    private fun adoptUnrecordedFiles(context: Context, knownUris: Set<String>): List<Song> {
+        val out = mutableListOf<Song>()
+        fun add(uri: String, name: String, isVideo: Boolean, added: Long?, modified: Long?) {
+            if (uri in knownUris) return
+            val stem = name.substringBeforeLast('.', name)
+            val parts = stem.split(" - ", limit = 2)
+            val artist = if (parts.size == 2) parts[0].trim() else "Unknown Artist"
+            val title = if (parts.size == 2) parts[1].trim() else stem.trim()
+            out.add(
+                Song(
+                    videoId = uri,
+                    title = title.ifBlank { stem },
+                    artist = artist.ifBlank { "Unknown Artist" },
+                    localUri = uri,
+                    localDateAddedSeconds = added,
+                    localDateModifiedSeconds = modified,
+                    isVideo = isVideo,
+                ),
+            )
+        }
+        fun isAudioName(name: String): Boolean {
+            val lower = name.lowercase(Locale.ROOT)
+            return listOf(".mp3", ".m4a", ".flac", ".wav", ".ogg", ".opus", ".aac", ".webm", ".3gp").any(lower::endsWith)
+        }
+        fun isVideoName(name: String): Boolean {
+            val lower = name.lowercase(Locale.ROOT)
+            return listOf(".mp4", ".mkv", ".webm", ".3gp").any(lower::endsWith)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val projection = arrayOf(
+                MediaStore.MediaColumns._ID,
+                MediaStore.MediaColumns.DISPLAY_NAME,
+                MediaStore.MediaColumns.DATE_ADDED,
+                MediaStore.MediaColumns.DATE_MODIFIED,
+            )
+            fun scan(collection: Uri, video: Boolean) {
+                runCatching {
+                    context.contentResolver.query(
+                        collection,
+                        projection,
+                        "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
+                        arrayOf("%${DownloadStore.FOLDER}%"),
+                        null,
+                    )?.use { cursor ->
+                        val idCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+                        val nameCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
+                        val addedCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_ADDED)
+                        val modifiedCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
+                        while (cursor.moveToNext()) {
+                            val name = cursor.getString(nameCol) ?: continue
+                            if (video) { if (!isVideoName(name)) continue } else if (!isAudioName(name)) continue
+                            val uri = ContentUris.withAppendedId(collection, cursor.getLong(idCol)).toString()
+                            add(uri, name, video, cursor.getLong(addedCol), cursor.getLong(modifiedCol))
+                        }
+                    }
+                }
+            }
+            scan(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, video = false)
+            scan(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, video = true)
+        } else {
+            @Suppress("DEPRECATION")
+            listOf(Environment.DIRECTORY_MUSIC, Environment.DIRECTORY_MOVIES).forEach { dir ->
+                val folder = File(Environment.getExternalStoragePublicDirectory(dir), DownloadStore.FOLDER)
+                if (!folder.exists() || !folder.isDirectory) return@forEach
+                folder.listFiles()?.forEach { file ->
+                    if (!file.isFile) return@forEach
+                    val video = isVideoName(file.name)
+                    if (!video && !isAudioName(file.name)) return@forEach
+                    val modified = file.lastModified().takeIf { it > 0 }?.div(1_000)
+                    add(Uri.fromFile(file).toString(), file.name, video, modified, modified)
+                }
+            }
+        }
+        return out
     }
 
     /**
@@ -874,6 +970,7 @@ object Downloads {
                     downloadFormat = meta.downloadFormat ?: legacyYoutubeDownloadBadge(context, uri),
                     localDateAddedSeconds = dateAddedSeconds,
                     localDateModifiedSeconds = dateModifiedSeconds,
+                    isVideo = meta.isVideo,
                 )
             }
         }
@@ -1083,7 +1180,7 @@ object Downloads {
         // Already there from a previous run the record lost track of — adopt it
         // rather than writing a second copy beside it.
         plan.alreadyAt?.let { uri ->
-            remember(song, track, uri)
+            remember(song, track, uri, isVideo = song.isVideo)
             DownloadSession.done(id)
             clear(id)
             return
@@ -1110,7 +1207,7 @@ object Downloads {
                 // download it was only meant to decorate.
                 // HLS has no tag container, but its private offline package has
                 // sidecars for exactly the same lyrics and full-resolution cover.
-                if (route.taggable && (route.offlineHls != null || MediaTagger.carriesTags(route.extension))) {
+                if (!route.video && route.taggable && (route.offlineHls != null || MediaTagger.carriesTags(route.extension))) {
                     lyrics = async { LyricsTag.forTrack(track) }
                     artwork = async { MediaTagger.artworkFor(context, track) }
                 }
@@ -1119,7 +1216,7 @@ object Downloads {
                 val alreadyThere = DownloadStore.existing(context, name)
                 if (alreadyThere != null) {
                     Log.d(TAG, "$name is already in Music; adopting it")
-                    remember(song, track, alreadyThere)
+                    remember(song, track, alreadyThere, isVideo = route.video)
                     DownloadSession.done(id)
                     clear(id)
                     return@coroutineScope
@@ -1160,7 +1257,7 @@ object Downloads {
                     return@coroutineScope
                 }
 
-                val destination = DownloadStore.begin(context, name, route.mimeType)
+                val destination = DownloadStore.begin(context, name, route.mimeType, isVideo = route.video)
                 pending = destination
                 destination.openStream().use { sink ->
                     route.write(sink) { written, total ->
@@ -1173,11 +1270,13 @@ object Downloads {
                 val cover = artwork?.await()
                 // Publish only after metadata is part of the file. This keeps
                 // concurrent album workers from exposing untagged tracks.
-                MediaTagger.embed(context, destination.tagUri, track, route.extension, words, cover)
-                val artworkUri = MediaTagger.persistArtwork(context, track.thumbnailUrl, cover)
+                if (!route.video) {
+                    MediaTagger.embed(context, destination.tagUri, track, route.extension, words, cover)
+                }
+                val artworkUri = if (route.video) null else MediaTagger.persistArtwork(context, track.thumbnailUrl, cover)
                 val savedUri = destination.commit()
                 pending = null
-                remember(song, track, savedUri, route.downloadFormat, artworkUri)
+                remember(song, track, savedUri, route.downloadFormat, artworkUri, isVideo = route.video)
                 DownloadSession.done(id)
                 clear(id)
                 Log.d(TAG, "saved $name")
@@ -1215,6 +1314,8 @@ object Downloads {
         val downloadFormat: String? = null,
         val taggable: Boolean = true,
         val offlineHls: Manifest? = null,
+        /** True when the file is a muxed video (MP4) rather than audio. */
+        val video: Boolean = false,
         val write: suspend (OutputStream, (written: Long, total: Long) -> Unit) -> Unit,
     )
 
@@ -1255,6 +1356,9 @@ object Downloads {
                 sourceRoute(context, track, kept)?.let { return it }
             }
         }
+        if (track.isVideo && row == null) {
+            videoRoute(context, track)?.let { return it }
+        }
         fromSources(track, quality)?.let { kept ->
             sourceRoute(context, track, kept)?.let { return it }
         }
@@ -1274,6 +1378,85 @@ object Downloads {
             downloadFormat = youtubeDownloadBadge(stream.downloadExtension, stream.kbps),
             write = { sink, onProgress ->
                 Downloader.fetch(track.videoId, stream, quality.maxKbps, requireM4a, sink, onProgress)
+            },
+        )
+    }
+
+    /**
+     * A music video download: YouTube's H.264 picture and AAC audio fetched
+     * separately and muxed into one MP4, filed in the video collection under
+     * Movies/Sora. Null when no muxable pair is available, so the caller can
+     * still fall back to the audio download rather than fail.
+     */
+    private suspend fun videoRoute(context: Context, track: Song): Route? {
+        val cap = if (AppSettings.lowEndVideoMode.value) 360 else 720
+        val video = try {
+            withContext(Dispatchers.IO) {
+                InnerTubeXResolver.extractVideo(track.videoId, cap)
+                    ?: StreamResolver.newPipeVideo(track.videoId, cap)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "video download: no picture for ${track.videoId}: ${e.message}")
+            null
+        } ?: return null
+        if (video.aspect < 1.2f) return null
+        if (!video.mimeType.contains("mp4", ignoreCase = true)) {
+            Log.d(TAG, "video download: ${track.videoId} only offers ${video.mimeType}; falling back to audio")
+            return null
+        }
+        val audio = try {
+            withContext(Dispatchers.IO) { StreamResolver.resolveForDownload(track.videoId, 128, requireM4a = true) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "video download: no audio for ${track.videoId}: ${e.message}")
+            return null
+        }
+        if (audio.downloadExtension != "m4a") return null
+        val audioStream = StreamResolver.Stream(audio.url, audio.kbps, audio.mimeType)
+        return Route(
+            extension = "mp4",
+            mimeType = "video/mp4",
+            describe = "${video.height}p video + ${audio.kbps}kbps audio",
+            downloadFormat = "MP4 \u00b7 ${video.height}p",
+            taggable = false,
+            video = true,
+            write = { sink, onProgress ->
+                val dir = File(context.cacheDir, "video-download").apply { mkdirs() }
+                val videoFile = File(dir, "${track.videoId}.video.mp4")
+                val audioFile = File(dir, "${track.videoId}.audio.m4a")
+                val muxed = File(dir, "${track.videoId}.muxed.mp4")
+                try {
+                    Downloader.fetchVideoUrl(
+                        url = video.url,
+                        headers = video.headers,
+                        sink = videoFile.outputStream().buffered(),
+                        onProgress = { written, total ->
+                            onProgress(written, if (total > 0) total * 2 else written * 2)
+                        },
+                    )
+                    val videoBytes = videoFile.length().coerceAtLeast(1L)
+                    Downloader.fetch(
+                        videoId = track.videoId,
+                        stream = audioStream,
+                        maxKbps = 128,
+                        requireM4a = true,
+                        sink = audioFile.outputStream().buffered(),
+                        onProgress = { written, total ->
+                            val totalCombined = videoBytes + total.coerceAtLeast(0L)
+                            onProgress(videoBytes + written, if (totalCombined > 0) totalCombined else videoBytes + written)
+                        },
+                    )
+                    Mp4Muxer.mux(videoFile, audioFile, muxed)
+                    muxed.inputStream().use { input -> input.copyTo(sink) }
+                    sink.flush()
+                } finally {
+                    videoFile.delete()
+                    audioFile.delete()
+                    muxed.delete()
+                }
             },
         )
     }
@@ -1720,6 +1903,8 @@ internal data class SavedSongMetadata(
     val downloadFormat: String? = null,
     /** Stable creation time for downloads that MediaStore does not index. */
     val dateAddedSeconds: Long? = null,
+    /** True when this download is a video file (muxed MP4), not audio. */
+    val isVideo: Boolean = false,
 )
 
 /**

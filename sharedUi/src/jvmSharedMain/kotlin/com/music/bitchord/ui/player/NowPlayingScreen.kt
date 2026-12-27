@@ -2160,17 +2160,6 @@ fun NowPlayingScreen(
     val currentBlurSnapKey = rememberUpdatedState(blurSnapKey)
     val currentBlurIsOutgoing = rememberUpdatedState(coverEntry == blurMix?.outgoing)
     val directBlur = rememberUpdatedState(ambient.direct != null)
-    // The artwork's mesh for the full-bleed video fade: its first row is the
-    // exact colour row the backdrop starts with where the video ends.
-    val videoSeamMesh = if (videoFullBleed) {
-        val seed = ambient.incoming?.mesh
-        val snapKey = rememberAmbientSnapKey(ambient.snapKey(seed != null))
-        val url = remoteArt ?: ambient.incoming?.resolvedUrl
-        val frame = canvasFrame.takeIf { canvasOwnsAmbient }
-        key(coverEntry ?: song.videoId, snapKey) {
-            rememberArtworkMesh(url, frame, ART_PX, seed, ambientCanvasKey)
-        }
-    } else null
     val fullArtworkBlurContent = remember {
         movableContentOf<Modifier> { backdropModifier ->
             key(currentBlurSnapKey.value) {
@@ -3716,6 +3705,22 @@ fun NowPlayingScreen(
                         }
                         fun sleeveRect(): Rect {
                             val card = cardRect()
+                            // A full-bleed clip fills the whole player, like a
+                            // movie app's fill mode: the picture box is the
+                            // player's own rect, not the hero banner, so no
+                            // letterbox or seam band can appear around it.
+                            // On collapse it still flies to the mini cover.
+                            if (videoFullBleed && playerBounds.width > 0 && playerBounds.height > 0) {
+                                val left = -(playerBounds.width - boxWidthPx) / 2f
+                                val full = Rect(
+                                    offset = Offset(left, bannerTopPx),
+                                    size = Size(playerBounds.width.toFloat(), playerBounds.height.toFloat()),
+                                )
+                                val thumbW = thumbWidth.roundToPx().toFloat()
+                                val thumbH = THUMB_SIZE.roundToPx().toFloat()
+                                val thumb = Rect(Offset(fromStart(0f, thumbW), 0f), Size(thumbW, thumbH))
+                                return lerp(full, thumb, p())
+                            }
                             val share = bannerShare()
                             if (share == 0f) return card
                             val banner = with(density) {
@@ -4296,28 +4301,6 @@ fun NowPlayingScreen(
                                         onRenderedChanged = { videoRendered = it },
                                         modifier = Modifier.fillMaxSize(),
                                     )
-                                    // Compose's DstIn fade cannot cut through the
-                                    // video's TextureView, so a full-bleed video gets
-                                    // the backdrop's own seam row faded in over its
-                                    // bottom edge instead. A null mesh still fades
-                                    // into the backdrop's fallback colour, so no hard
-                                    // or black band shows while the mesh is loading.
-                                    if (videoFullBleed) {
-                                        val seamFraction = if (playerBounds.height > 0) {
-                                            (with(density) { heroHeight.toPx() } / playerBounds.height)
-                                                .coerceIn(0f, 1f)
-                                        } else {
-                                            0f
-                                        }
-                                        MeshSeamFade(
-                                            mesh = videoSeamMesh,
-                                            scrimAtSeam = backdropScrimAt(seamFraction),
-                                            modifier = Modifier
-                                                .align(Alignment.BottomCenter)
-                                                .fillMaxWidth()
-                                                .fillMaxHeight(HERO_FADE_FRACTION),
-                                        )
-                                    }
                                     VideoCornerControls(
                                         fullscreen = false,
                                         onToggleFullscreen = enterFullscreen,

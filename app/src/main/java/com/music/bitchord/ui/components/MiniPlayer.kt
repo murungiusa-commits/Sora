@@ -154,6 +154,9 @@ private val ART_CORNER = 8.dp
 /** Distance that makes a horizontal drag an intentional track change. */
 private val TRACK_SWIPE_THRESHOLD = 72.dp
 
+/** Downward drag on the mini player that stops playback and dismisses it. */
+private val DISMISS_SWIPE_THRESHOLD = 56.dp
+
 /**
  * How much further a drag may go sideways than up and still be a pull. A
  * thumb swiping up from the bottom of the screen travels on an arc, and judged
@@ -226,6 +229,8 @@ internal fun Modifier.miniPlayerGestures(
     pull: MiniPlayerPull?,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
+    /** Downward swipe: stop playback and dismiss the mini player. */
+    onDismiss: (() -> Unit)? = null,
     /** Listening in a party whose host holds the controls. Swipes say so instead of skipping. */
     locked: Boolean = false,
     onBlocked: () -> Unit = {},
@@ -236,6 +241,7 @@ internal fun Modifier.miniPlayerGestures(
     val currentPull by rememberUpdatedState(pull)
     val currentOnNext by rememberUpdatedState(onNext)
     val currentOnPrevious by rememberUpdatedState(onPrevious)
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
     val currentLocked by rememberUpdatedState(locked)
     val currentOnBlocked by rememberUpdatedState(onBlocked)
     val scope = rememberCoroutineScope()
@@ -245,6 +251,7 @@ internal fun Modifier.miniPlayerGestures(
     val settle = remember { arrayOfNulls<Job>(1) }
     return pointerInput(Unit) {
         val trackThreshold = TRACK_SWIPE_THRESHOLD.toPx()
+        val dismissThreshold = DISMISS_SWIPE_THRESHOLD.toPx()
         val liftEase = PULL_LIFT_EASE.toPx()
         val maxVelocity = viewConfiguration.maximumFlingVelocity
         awaitEachGesture {
@@ -261,11 +268,13 @@ internal fun Modifier.miniPlayerGestures(
                 val moved = change.position - down.position
                 if (moved.getDistance() < viewConfiguration.touchSlop) continue
                 vertical = moved.y < 0f && abs(moved.x) < -moved.y * PULL_BIAS
-                // Downwards has nothing to do on the bar, and nor has a pull
-                // with no player to pull: left as they always were, a drag that
-                // ends inside the bar still counts as its tap.
-                if (!vertical && abs(moved.x) < abs(moved.y)) return@awaitEachGesture
+                val downward = moved.y > 0f && abs(moved.x) < moved.y * PULL_BIAS
+                // A drag that isn't a swipe in any direction stays a tap; a
+                // pull with no player to pull, or a downward swipe with no
+                // dismiss action, is left alone as well.
+                if (!vertical && !downward && abs(moved.x) < abs(moved.y)) return@awaitEachGesture
                 if (vertical && currentPull == null) return@awaitEachGesture
+                if (downward && currentOnDismiss == null) return@awaitEachGesture
                 change.consume()
                 start = change
             }
@@ -284,6 +293,39 @@ internal fun Modifier.miniPlayerGestures(
                     currentLocked -> if (crossed) currentOnBlocked()
                     dragged <= -trackThreshold -> currentOnNext()
                     dragged >= trackThreshold -> currentOnPrevious()
+                }
+                return@awaitEachGesture
+            }
+
+            if (slopped.position.y > down.position.y) {
+                // Downward swipe: the bar follows the finger a little, and a
+                // long pull or a fast flick stops playback and dismisses it.
+                settle[0]?.cancel()
+                val tracker = VelocityTracker()
+                tracker.addPointerInputChange(down)
+                tracker.addPointerInputChange(slopped)
+                var dropped = slopped.position.y - down.position.y
+                val finished = drag(pointer) { change ->
+                    val delta = change.positionChange().y
+                    change.consume()
+                    tracker.addPointerInputChange(change)
+                    dropped += delta
+                    lift.floatValue = -dropped * 0.35f
+                }
+                val velocity = if (finished) tracker.calculateVelocity().y else 0f
+                if (finished && (dropped > dismissThreshold || velocity > 900f)) {
+                    currentOnDismiss?.invoke()
+                }
+                val from = lift.floatValue
+                settle[0] = scope.launch {
+                    animate(
+                        initialValue = from,
+                        targetValue = 0f,
+                        animationSpec = spring(
+                            dampingRatio = 0.65f,
+                            stiffness = Spring.StiffnessMediumLow,
+                        ),
+                    ) { value, _ -> lift.floatValue = value }
                 }
                 return@awaitEachGesture
             }
@@ -406,6 +448,8 @@ fun MiniPlayer(
     dock: PlayerDock? = null,
     /** Dragging the bar up into the player. */
     pull: MiniPlayerPull? = null,
+    /** Swiping the bar down: stop playback and dismiss it. */
+    onDismiss: (() -> Unit)? = null,
     /** False while the expanded player covers this bar. */
     animationsActive: Boolean = true,
     modifier: Modifier = Modifier,
@@ -461,6 +505,7 @@ fun MiniPlayer(
                     haptics.play(Haptic.SkipPrevious)
                     onPrevious()
                 },
+                onDismiss = onDismiss,
                 locked = controlsLocked,
                 onBlocked = onBlockedControl,
             )
