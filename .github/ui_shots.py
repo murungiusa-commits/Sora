@@ -244,6 +244,11 @@ def complete_onboarding():
     return False
 
 
+def start_app():
+    sh(["adb", "shell", "am", "start", "-n", "com.kisetsu.pro.dev/com.music.bitchord.MainActivity"], check=False)
+    time.sleep(3.0)
+
+
 waken()
 dev = sh(["adb", "devices"], check=False)
 debug(f"adb devices: {dev.stdout.strip()!r} {dev.stderr.strip()!r}")
@@ -291,6 +296,8 @@ if tap_text(["Switch account", "Account"], scrolls=0):
         time.sleep(1.0)
 
 # Local Music: play the test video pushed by the workflow, if it was indexed.
+start_app()
+dismiss_dialogs()
 if tap_text(["Library"], scrolls=0):
     dismiss_dialogs()
     shot("05-library.png")
@@ -325,11 +332,13 @@ if tap_text(["Library"], scrolls=0):
         time.sleep(1.0)
 
 # Search with music videos available.
+start_app()
 for _ in range(3):
     if find(dump(), ["Home", "Discover", "Radio", "Search"]) is not None:
         break
     sh(["adb", "shell", "input", "keyevent", "4"], check=False)
     time.sleep(1.0)
+start_app()
 dismiss_dialogs()
 if tap_text(["Search"], scrolls=0):
     time.sleep(2)

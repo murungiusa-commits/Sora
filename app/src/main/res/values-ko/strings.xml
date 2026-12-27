@@ -1592,4 +1592,8 @@
     <string name="local_loudness_normalization_subtitle">Normalize local files and downloads using loudness measured on this device</string>
     <string name="low_end_video_mode">Low-end video mode</string>
     <string name="low_end_video_mode_subtitle">Caps video at 360p and 30 fps, and turns off blur and animated backgrounds while a video plays</string>
+    <string name="local_video_folder">Local video folder</string>
+    <string name="all_video_folders">All video folders</string>
+    <string name="use_all_video_folders">Use all video folders</string>
+    <string name="use_all_video_folders_subtitle">Remove the folder limit and scan videos across the device</string>
 </resources>

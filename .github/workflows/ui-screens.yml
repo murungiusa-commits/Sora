@@ -114,6 +114,7 @@ jobs:
             adb push /tmp/SoraTest.mp4 /sdcard/Music/SoraTest.mp4 || true
             adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///storage/emulated/0/Music/SoraTest.mp4 || true
             adb shell content call --uri content://media/external --method scan_volume --arg external_primary || true
+            adb shell content call --uri content://media/external --method scan_file --arg /storage/emulated/0/Music/SoraTest.mp4 || true
             sleep 4
           fi
           # Skip onboarding: mark the welcome pages complete in the app's own
