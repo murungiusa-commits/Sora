@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player
 
+import android.app.ActivityManager
 import android.content.Context
 import android.net.Uri
 import android.view.TextureView
@@ -32,6 +33,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.metrolist.innertubex.extraction.StreamResolveException
@@ -116,7 +119,7 @@ object MusicVideoEngine {
     private const val LOW_END_MAX_BITRATE = 1_500_000
 
     /** How long the picture outlives its last surface: a rotation, a sheet reopened. */
-    private const val RELEASE_GRACE_MS = 4_000L
+    private const val RELEASE_GRACE_MS = 1_500L
 
     /** Bounded ranges, for the same reason as the audio — see [ChunkedDataSource]. */
     private const val CHUNK_BYTES = 1L * 1024 * 1024
@@ -145,6 +148,9 @@ object MusicVideoEngine {
     private var pendingAlign = false
 
     private var appContext: Context? = null
+
+    /** A low-RAM phone gets the same light video ceiling as low-end video mode. */
+    private var lowRam = false
     private var loadJob: Job? = null
     private var syncJob: Job? = null
     private var releaseJob: Job? = null
@@ -358,6 +364,7 @@ object MusicVideoEngine {
         surfaces += Surface(view, priority)
         val app = view.context.applicationContext
         appContext = app
+        lowRam = (app.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
         if (prefs == null) {
             prefs = app.getSharedPreferences("music_video", Context.MODE_PRIVATE).also { stored ->
                 val held = stored.getInt(KEY_QUALITY, 0).takeIf { it > 0 }
@@ -390,21 +397,36 @@ object MusicVideoEngine {
         }
     }
 
-    private fun ensurePlayer(context: Context): ExoPlayer = player ?: ExoPlayer.Builder(context)
-        .build()
-        .apply {
-            volume = 0f
-            applyVideoTuning(this)
-            addListener(playerListener)
-        }
-        .also { player = it }
+    private fun ensurePlayer(context: Context): ExoPlayer = player ?: run {
+        // Asynchronous codec queueing and decoder fallback cut dropped frames on
+        // phones whose first-choice decoder is slow or missing a profile.
+        val renderers = DefaultRenderersFactory(context)
+            .setEnableDecoderFallback(true)
+            .forceEnableMediaCodecAsynchronousQueueing()
+        ExoPlayer.Builder(context, renderers)
+            // The picture follows the audio, so it only needs a small buffer:
+            // enough to start at once and stay a few seconds ahead. A large
+            // buffer only delays the first frame and holds decoder memory.
+            .setLoadControl(
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(5_000, 20_000, 500, 1_000)
+                    .build(),
+            )
+            .build()
+            .apply {
+                volume = 0f
+                applyVideoTuning(this)
+                addListener(playerListener)
+            }
+            .also { player = it }
+    }
 
     /**
      * Track limits for the picture. Low-end video mode asks for at most 30 fps
      * and a modest bitrate so slow phones spend less time decoding.
      */
     private fun applyVideoTuning(exo: ExoPlayer) {
-        val lowEnd = AppSettings.lowEndVideoMode.value
+        val lowEnd = AppSettings.lowEndVideoMode.value || lowRam
         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
             .apply {
@@ -431,7 +453,11 @@ object MusicVideoEngine {
     private fun wanted(): Song? {
         val song = controller?.currentMediaItem?.toSong() ?: return null
         return song.takeIf {
-            it.isVideo && it.videoId !in noPicture && MusicOnlyPlayback.showsPicture(it.videoId)
+            it.isVideo && it.videoId !in noPicture &&
+                // A file on the device is already the listener's choice: always
+                // show its picture, even when "Prefer music-only" is on and a
+                // downloaded YouTube video keeps its YouTube id.
+                (it.localUri != null || MusicOnlyPlayback.showsPicture(it.videoId))
         }
     }
 
@@ -540,7 +566,7 @@ object MusicVideoEngine {
         val auto = if (metered) METERED_HEIGHT else AUTO_HEIGHT
         val requested = _quality.value.held ?: AppSettings.videoDefaultQuality.value.capHeight
         val base = if (requested <= 0) auto else requested
-        val capped = if (AppSettings.lowEndVideoMode.value) minOf(base, LOW_END_HEIGHT) else base
+        val capped = if (AppSettings.lowEndVideoMode.value || lowRam) minOf(base, LOW_END_HEIGHT) else base
         return steppedDown[videoId]?.let { minOf(capped, it) } ?: capped
     }
 
@@ -678,8 +704,8 @@ object MusicVideoEngine {
         loadedLocalUri = song.localUri?.takeIf { song.isVideo }
         val localUri = loadedLocalUri
         if (localUri != null) {
-            val exo = player ?: return
             val ctx = appContext ?: surfaces.lastOrNull()?.view?.context?.applicationContext ?: return
+            val exo = player ?: ensurePlayer(ctx)
             val source = ProgressiveMediaSource.Factory(DefaultDataSource.Factory(ctx))
                 .createMediaSource(MediaItem.fromUri(Uri.parse(localUri)))
             if (loadedId != videoId) return
@@ -779,6 +805,7 @@ object MusicVideoEngine {
         _frameOn.value = null
         _quality.value = _quality.value.copy(heights = emptyList(), activeHeight = null)
         player?.let {
+            it.pause()
             it.stop()
             it.clearMediaItems()
         }
@@ -799,20 +826,39 @@ object MusicVideoEngine {
     private fun sync() {
         val audio = controller ?: return
         val exo = player ?: return
-        if (loadedId == null || exo.playbackState == Player.STATE_IDLE || exo.playbackState == Player.STATE_ENDED) return
+        if (loadedId == null || exo.playbackState == Player.STATE_IDLE) return
+        // The audio may already have moved on to another track (or to a plain
+        // audio song) while the old picture was still loaded. Drop it at once
+        // instead of letting it play on beside the new audio.
+        val current = audio.currentMediaItem?.toSong()
+        if (current == null || current.videoId != loadedId || current.localUri != loadedLocalUri || !wanted()) {
+            refresh()
+            return
+        }
         val speed = audio.playbackParameters.speed
         val audioPos = audio.currentPosition
         val now = System.currentTimeMillis()
         if (!audio.isPlaying) {
             exo.playWhenReady = false
             setSpeed(exo, speed)
-            // Paused: the exact frame, so a scrub shows where it lands.
-            if (abs(exo.currentPosition - audioPos) > 40L && now - lastSeekAt > 120L) seek(exo, audioPos)
+            // Paused: pause on the exact frame, so a scrub shows where it lands.
+            if (exo.playbackState == Player.STATE_ENDED) {
+                seek(exo, audioPos)
+            } else if (abs(exo.currentPosition - audioPos) > 40L && now - lastSeekAt > 120L) {
+                seek(exo, audioPos)
+            }
             return
         }
         exo.playWhenReady = true
         setSpeed(exo, speed)
-        if (exo.playbackState == Player.STATE_BUFFERING || exo.playbackState == Player.STATE_IDLE) {
+        if (exo.playbackState == Player.STATE_ENDED) {
+            // The picture ran out before the audio: pick it up at the audio's
+            // position rather than stopping while the song still plays.
+            seek(exo, (audioPos + seekLeadMs).coerceAtLeast(0L))
+            pendingAlign = true
+            return
+        }
+        if (exo.playbackState == Player.STATE_BUFFERING) {
             pendingAlign = true
             return
         }
@@ -856,8 +902,8 @@ object MusicVideoEngine {
     /** Narrower than this is a cover held still, not a picture worth showing. */
     private const val MIN_VIDEO_ASPECT = 1.2f
 
-    /** Where Auto opens, as on the web player: the top of YouTube's H.264 ladder. */
-    private const val AUTO_HEIGHT = 720
+    /** Where Auto opens: 480p keeps decoding light on mid-range and low-end phones. */
+    private const val AUTO_HEIGHT = 480
     private const val METERED_HEIGHT = 360
     private const val KEY_QUALITY = "quality"
 

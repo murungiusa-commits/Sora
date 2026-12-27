@@ -340,12 +340,18 @@ object YtMusicRepository {
      */
     suspend fun searchPage(query: String, filter: SearchFilter, anonymous: Boolean = true): Result<SearchPage> =
         call("search:${filter.name}") {
+            lastSearchQuery = query
             InnertubeParser.parseSearchPage(
                 Innertube.search(query, filter.params, anonymous),
                 includeVideos = filter == SearchFilter.ALL || filter == SearchFilter.VIDEOS,
                 videosOnly = filter == SearchFilter.VIDEOS,
             ).let { page ->
-                SearchPage(page.rows.distinctBy { it.identityKey() }, page.continuation)
+                SearchPage(
+                    com.music.bitchord.data.model.SearchRanking
+                        .rank(query, page.rows)
+                        .distinctBy { it.identityKey() },
+                    page.continuation,
+                )
             }
         }
 
@@ -356,9 +362,18 @@ object YtMusicRepository {
             includeVideos = filter == SearchFilter.ALL || filter == SearchFilter.VIDEOS,
             videosOnly = filter == SearchFilter.VIDEOS,
         ).let { page ->
-            SearchPage(page.rows.distinctBy { it.identityKey() }, page.continuation)
+            val query = lastSearchQuery
+            SearchPage(
+                (if (query != null) com.music.bitchord.data.model.SearchRanking.rank(query, page.rows) else page.rows)
+                    .distinctBy { it.identityKey() },
+                page.continuation,
+            )
         }
     }
+
+    /** The last query a first search page was fetched for, for ranking its continuations. */
+    @Volatile
+    private var lastSearchQuery: String? = null
 
     /**
      * Compatibility helper for callers that need candidates but not a scrolling

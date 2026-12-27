@@ -902,6 +902,23 @@ fun SettingsScreen(
                     )
                 }
             }
+            val loudnessTitle = stringResource(R.string.loudness_normalization)
+            row(loudnessTitle, "loudness", "volume", "normalize", "replaygain", "lufs") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.VolumeUp,
+                        title = loudnessTitle,
+                        subtitle = stringResource(R.string.loudness_normalization_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = loudnessNormalization,
+                                onCheckedChange = AppSettings::setLoudnessNormalization,
+                            )
+                        },
+                        onClick = { AppSettings.setLoudnessNormalization(!loudnessNormalization) },
+                    )
+                }
+            }
             row("Sound Shaping", "sound", "bass", "treble", "vocal", "gain", "loud", "quiet") {
                 BypassedByBitPerfect(bitPerfectReady) {
                     Column(Modifier.fillMaxWidth()) {
@@ -1575,19 +1592,26 @@ fun SettingsScreen(
                 )
             }
             val borderlessVideoTitle = stringResource(R.string.borderless_video)
-            row(borderlessVideoTitle, "video", "border", "borderless", "cover", "edge", "full") {
+            row(borderlessVideoTitle, "video", "border", "borderless", "cover", "edge", "full", "fade", "fill") {
                 SettingsRow(
                     icon = SfIcons.Fullscreen,
-                    title = borderlessVideoTitle,
-                    subtitle = stringResource(R.string.borderless_video_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = borderlessVideo,
-                            onCheckedChange = AppSettings::setBorderlessVideo,
-                        )
-                    },
-                    onClick = { AppSettings.setBorderlessVideo(!borderlessVideo) },
+                    title = "Video look",
+                    subtitle = "Fade blends the zoomed-out video into the background; Fill covers the whole player",
                 )
+                Column(Modifier.fillMaxWidth()) {
+                    SettingsSubRow(
+                        title = "Fade",
+                        subtitle = "Zoomed out at the top, bottom edge fades into the background",
+                        checked = !borderlessVideo,
+                        onCheckedChange = { AppSettings.setBorderlessVideo(false) },
+                    )
+                    SettingsSubRow(
+                        title = "Fill",
+                        subtitle = "Fills the whole player edge to edge, cropped, no black bars",
+                        checked = borderlessVideo,
+                        onCheckedChange = { AppSettings.setBorderlessVideo(true) },
+                    )
+                }
             }
             val videoTapBorderlessTitle = stringResource(R.string.video_tap_borderless)
             row(videoTapBorderlessTitle, "video", "tap", "borderless", "border", "gesture") {

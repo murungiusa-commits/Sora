@@ -75,6 +75,12 @@ object MusicOnlyPlayback {
     fun isActive(): Boolean =
         AppSettings.preferMusicOnly.value && !ListenTogether.state.value.inParty
 
+    /**
+     * Whether [song] shows its picture. A downloaded video keeps its YouTube id,
+     * so the id-only check would hide its picture when "Prefer music-only" is on.
+     */
+    fun showsPicture(song: Song): Boolean = song.localUri != null || showsPicture(song.videoId)
+
     /** Whether [videoId], a music video, shows its picture rather than its artwork. */
     fun showsPicture(videoId: String): Boolean {
         // A file on the device is already what the listener chose to play.

@@ -511,7 +511,10 @@ fun CompactTrackRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = subtitle,
+                // Say it in words as well as on the badge: on Home the rows are
+                // what people scan, and a small badge on a thumbnail is easy to
+                // miss beside a plain song.
+                text = if (isVideo) "$subtitle · Video" else subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -1040,6 +1043,7 @@ internal fun ShelfCard(
                         )
                     }
                     if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
+                    if (item.isVideo) VideoBadge(Modifier.align(Alignment.BottomStart).padding(3.dp))
                 }
             }
         }

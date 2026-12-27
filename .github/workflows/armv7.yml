@@ -132,7 +132,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.2.119"
+          TAG="v1.2.120"
           APK=$(ls app/build/outputs/apk/prod/release/*armeabi-v7a*.apk | head -1)
           cp "$APK" "$RUNNER_TEMP/sora-armv7-$TAG.apk"
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
@@ -142,7 +142,7 @@ jobs:
               --repo "${{ github.repository }}" \
               --target "${{ github.sha }}" \
               --title "Sora $TAG (armeabi-v7a)" \
-              --notes "What's new in v1.2.119: videos always fill the whole player in borderless mode (like a movie app's fill option) and the black seam line is gone while loading, playing, or zooming; video playback sync and smoothness improved (720p default, faster alignment and start, quicker large-drift correction, local videos play as video); Recents now keeps the VIDEO tag and plays the video rather than audio-only; downloading a music video saves the actual MP4 video with audio (in Movies/Sora) instead of audio only; songs and videos copied into the downloads folder from another phone are read automatically so you can migrate without redownloading; Local Music has a separate video folder picker (and Settings has it too); loudness normalization is now built into Sound Shaping — turn Sound Shaping on and use its Loudness slider to trim loudness, and it now works for local files and downloads as well as streams; the old loudness normalization rows are removed; swipe down on the mini player (outside the music page) to stop and dismiss playback; plus all previous features."
+              --notes "What's new in v1.2.120: the video fade is back as a setting — Settings now has Video look with two options: Fade (zoomed-out video at the top whose bottom edge dissolves into the background, no black line) and Fill (video covers the whole player, cropped, no black bars); the video fade now draws over the picture properly so the black seam line is gone; swipe down on the mini player now works and stops and dismisses playback; downloaded music videos now show their picture (they no longer fall back to audio-only while showing video controls) and fill the screen with no black bars; video smoothness improved for low-end, mid-range and high-end phones (lighter 480p default, 360p and 30 fps cap on low-RAM phones, faster start buffers, asynchronous decoder queueing, decoder fallback, and the video now pauses or stops as soon as the audio moves to another track); search results now put the exact song or video first instead of covers and unrelated uploads; Home rows now mark videos clearly with a VIDEO badge and the word Video; the old online loudness normalization switch is back for streams while Sound Shaping's loudness stays for local files and downloads; plus all previous features."
           fi
 
       # Tests run after the APK is built and uploaded, so a known failing test

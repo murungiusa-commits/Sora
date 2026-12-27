@@ -260,6 +260,7 @@ internal fun Modifier.miniPlayerGestures(
             // Up to the slop: which way this is heading, or nothing at all.
             var start: PointerInputChange? = null
             var vertical = false
+            var downward = false
             while (start == null) {
                 val change = awaitPointerEvent().changes.firstOrNull { it.id == pointer }
                     ?: return@awaitEachGesture
@@ -268,7 +269,7 @@ internal fun Modifier.miniPlayerGestures(
                 val moved = change.position - down.position
                 if (moved.getDistance() < viewConfiguration.touchSlop) continue
                 vertical = moved.y < 0f && abs(moved.x) < -moved.y * PULL_BIAS
-                val downward = moved.y > 0f && abs(moved.x) < moved.y * PULL_BIAS
+                downward = moved.y > 0f && abs(moved.x) < moved.y * PULL_BIAS
                 // A drag that isn't a swipe in any direction stays a tap; a
                 // pull with no player to pull, or a downward swipe with no
                 // dismiss action, is left alone as well.
@@ -280,7 +281,10 @@ internal fun Modifier.miniPlayerGestures(
             }
             val slopped = start ?: return@awaitEachGesture
 
-            if (!vertical) {
+            // A downward swipe goes straight to the dismiss branch below. Without
+            // this guard the horizontal branch swallowed it as a track swipe of
+            // zero pixels and the dismiss code was never reachable.
+            if (!vertical && !downward) {
                 var dragged = slopped.position.x - down.position.x
                 // Read before consuming: a consumed change reports no movement.
                 val finished = drag(pointer) { change ->
@@ -297,7 +301,7 @@ internal fun Modifier.miniPlayerGestures(
                 return@awaitEachGesture
             }
 
-            if (slopped.position.y > down.position.y) {
+            if (downward) {
                 // Downward swipe: the bar follows the finger a little, and a
                 // long pull or a fast flick stops playback and dismisses it.
                 settle[0]?.cancel()
@@ -313,7 +317,7 @@ internal fun Modifier.miniPlayerGestures(
                     lift.floatValue = -dropped * 0.35f
                 }
                 val velocity = if (finished) tracker.calculateVelocity().y else 0f
-                if (finished && (dropped > dismissThreshold || velocity > 900f)) {
+                if (finished && (dropped > dismissThreshold || velocity > 700f)) {
                     currentOnDismiss?.invoke()
                 }
                 val from = lift.floatValue
@@ -540,7 +544,7 @@ fun MiniPlayer(
         ) {
             // A music video plays here at its own 16:9, as the web player's
             // mini player does, rather than cropped into the square cover.
-            val showsPicture = song.isVideo && MusicOnlyPlayback.showsPicture(song.videoId)
+            val showsPicture = song.isVideo && MusicOnlyPlayback.showsPicture(song)
             val artWidth by animateDpAsState(
                 targetValue = if (showsPicture && !VideoThumbnails.square) VIDEO_ART_WIDTH else 40.dp,
                 label = "miniArtWidth",

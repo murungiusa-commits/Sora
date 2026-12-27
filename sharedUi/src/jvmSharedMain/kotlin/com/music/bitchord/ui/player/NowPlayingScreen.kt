@@ -1702,11 +1702,13 @@ fun NowPlayingScreen(
     // Spotify Canvas is the player background on a phone, independent of the
     // still-art full-bleed preference. Other providers and static artwork keep
     // answering to that preference exactly as before.
-    // Borderless video: the picture takes the full-bleed cover art's place —
-    // edge to edge at the top, fading out before the controls. Without it a
-    // music video sits in the card's place at its own 16:9.
+    // Two video looks. Fill: the picture covers the whole player, cropped to
+    // fill with no letterbox or black line. Fade: the picture sits zoomed out
+    // at the top at its own shape and its bottom edge dissolves into the
+    // artwork backdrop, like the full-bleed cover art does below.
     val videoFullBleed = videoMode && borderlessVideo && playerFillsWindow(windowWidth)
-    val heroMode = videoFullBleed || (!videoMode && (
+    val videoFade = videoMode && !borderlessVideo && !squareVideo && playerFillsWindow(windowWidth)
+    val heroMode = videoFullBleed || videoFade || (!videoMode && (
         spotifyCanvasOnPhone ||
             (fullBleedArt && playerFillsWindow(windowWidth))
         ))
@@ -2160,6 +2162,18 @@ fun NowPlayingScreen(
     val currentBlurSnapKey = rememberUpdatedState(blurSnapKey)
     val currentBlurIsOutgoing = rememberUpdatedState(coverEntry == blurMix?.outgoing)
     val directBlur = rememberUpdatedState(ambient.direct != null)
+    // The artwork's mesh for the video fade: its first row is the exact colour
+    // row the backdrop starts with where the video ends, so fading the picture
+    // into it leaves no visible line.
+    val videoSeamMesh = if (videoFade) {
+        val seed = ambient.incoming?.mesh
+        val snapKey = rememberAmbientSnapKey(ambient.snapKey(seed != null))
+        val url = remoteArt ?: ambient.incoming?.resolvedUrl
+        val frame = canvasFrame.takeIf { canvasOwnsAmbient }
+        key(coverEntry ?: song.videoId, snapKey) {
+            rememberArtworkMesh(url, frame, ART_PX, seed, ambientCanvasKey)
+        }
+    } else null
     val fullArtworkBlurContent = remember {
         movableContentOf<Modifier> { backdropModifier ->
             key(currentBlurSnapKey.value) {
@@ -2410,7 +2424,7 @@ fun NowPlayingScreen(
                     onOpenQuality = { showVideoQuality = true },
                     showQuality = showVideoQualityButton,
                     autoHideControls = if (fullScreenVideo) fullScreenVideoControlsAutoHide else !inPlaceFullscreen,
-                    fit = if (fullScreenVideo) !fullScreenVideoCrop else true,
+                    fit = if (fullScreenVideo) !fullScreenVideoCrop else false,
                     scrubber = {
                         PlayerScrubber(
                             shown = shown,
@@ -2872,7 +2886,7 @@ fun NowPlayingScreen(
                 // the mesh is one small texture draw and its first row is the
                 // exact colour the video's seam fade ends on, so the two join
                 // with no line and no animated blur running behind the video.
-                val videoMeshBackdrop = videoFullBleed
+                val videoMeshBackdrop = videoFullBleed || videoFade
                 val legacyMeshBackdrop = !tabletArtworkBackdrop && !videoMeshBackdrop &&
                     (playerTheme == PlayerTheme.LEGACY || !fullBleedArtwork)
                 val artworkMeshBackdrop = !tabletArtworkBackdrop &&
@@ -3669,7 +3683,7 @@ fun NowPlayingScreen(
                         // card. Zero until there is a banner to be, which is to say
                         // until [heroHeight] and the player's width have been measured.
                         fun bannerShare(): Float = if (heroHeight > 0.dp && playerBounds.width > 0) {
-                            autoMixStaticSleeveShare(fullBleedArt || videoFullBleed, heroT.value, heroIncomingStill != null)
+                            autoMixStaticSleeveShare(fullBleedArt || videoFullBleed || videoFade, heroT.value, heroIncomingStill != null)
                         } else 0f
                         // How much of the banner is on screen: its share, given up as
                         // the sleeve collapses — the same movement as the collapse
@@ -3715,6 +3729,23 @@ fun NowPlayingScreen(
                                 val full = Rect(
                                     offset = Offset(left, bannerTopPx.toFloat()),
                                     size = Size(playerBounds.width.toFloat(), playerBounds.height.toFloat()),
+                                )
+                                val thumbW = with(density) { thumbWidth.roundToPx().toFloat() }
+                                val thumbH = with(density) { THUMB_SIZE.roundToPx().toFloat() }
+                                val thumb = Rect(Offset(fromStart(0f, thumbW), 0f), Size(thumbW, thumbH))
+                                return lerp(full, thumb, p())
+                            }
+                            // Fade look: full width at the top, at the video's own
+                            // aspect, zoomed out under the controls. Its bottom
+                            // edge is faded into the backdrop by [MeshSeamFade].
+                            if (videoFade && playerBounds.width > 0 && playerBounds.height > 0) {
+                                val aspect = videoAspectState.value.coerceIn(1f, 2.4f)
+                                val height = (playerBounds.width / aspect)
+                                    .coerceAtMost(playerBounds.height.toFloat())
+                                val left = -(playerBounds.width - boxWidthPx) / 2f
+                                val full = Rect(
+                                    offset = Offset(left, bannerTopPx.toFloat()),
+                                    size = Size(playerBounds.width.toFloat(), height),
                                 )
                                 val thumbW = with(density) { thumbWidth.roundToPx().toFloat() }
                                 val thumbH = with(density) { THUMB_SIZE.roundToPx().toFloat() }
@@ -3790,7 +3821,7 @@ fun NowPlayingScreen(
                         // it docks.
                         fun sleeveShown(): Float = bannerShown() * dockT()
                         fun sleeveCorner(): Dp {
-                            if (videoFullBleed && !docking()) return 0.dp
+                            if ((videoFullBleed || videoFade) && !docking()) return 0.dp
                             val corner = 8.dp * (1f - sleeveShown())
                             val t = dockT()
                             return if (dock == null || t >= 1f) corner else lerp(dock.miniArtCorner(), corner, t)
@@ -3908,7 +3939,7 @@ fun NowPlayingScreen(
                                     clip = true
                                     // The mask below erases part of what this layer
                                     // drew, which it can only do in a buffer of its own.
-                                    compositingStrategy = if (sleeveShown() > 0f && !(videoFullBleed && videoRendered)) {
+                                    compositingStrategy = if (sleeveShown() > 0f && !((videoFullBleed || videoFade) && videoRendered)) {
                                         CompositingStrategy.Offscreen
                                     } else {
                                         CompositingStrategy.Auto
@@ -3920,7 +3951,7 @@ fun NowPlayingScreen(
                                 // full-bleed video covers the still: its own seam fade
                                 // does that job without an offscreen buffer per frame.
                                 .then(
-                                    if (videoFullBleed && videoRendered) {
+                                    if ((videoFullBleed || videoFade) && videoRendered) {
                                         Modifier
                                     } else {
                                         Modifier.artworkBottomFade(::sleeveShown, ::stillFadeFraction)
@@ -4289,7 +4320,7 @@ fun NowPlayingScreen(
                                             // cut through a TextureView and only makes
                                             // the compositor copy the whole video into
                                             // an offscreen buffer every frame.
-                                            if (videoFullBleed && videoRendered) {
+                                            if ((videoFullBleed || videoFade) && videoRendered) {
                                                 Modifier
                                             } else {
                                                 Modifier.artworkBottomFade(::sleeveShown, ::stillFadeFraction)
@@ -4312,6 +4343,31 @@ fun NowPlayingScreen(
                                         showFullscreen = showVideoFullscreenButton,
                                         showQuality = showVideoQualityButton,
                                     )
+                                    // Compose's DstIn fade cannot cut through a
+                                    // video's TextureView, so the fade look gets
+                                    // the backdrop's own seam row faded in over the
+                                    // picture's bottom edge instead. A null mesh
+                                    // still fades into the backdrop's fallback
+                                    // colour, so no hard or black line shows while
+                                    // the mesh is loading.
+                                    if (videoFade) {
+                                        val seamFraction = if (playerBounds.height > 0) {
+                                            (playerBounds.width.toFloat() /
+                                                videoAspectState.value.coerceIn(1f, 2.4f) /
+                                                playerBounds.height)
+                                                .coerceIn(0f, 1f)
+                                        } else {
+                                            0f
+                                        }
+                                        MeshSeamFade(
+                                            mesh = videoSeamMesh,
+                                            scrimAtSeam = backdropScrimAt(seamFraction),
+                                            modifier = Modifier
+                                                .align(Alignment.BottomCenter)
+                                                .fillMaxWidth()
+                                                .fillMaxHeight(HERO_FADE_FRACTION),
+                                        )
+                                    }
                                 }
                             }
                         }

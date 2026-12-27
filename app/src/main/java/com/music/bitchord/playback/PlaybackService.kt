@@ -8297,17 +8297,20 @@ class PlaybackService : MediaLibraryService() {
         ?: 1f
 
     private fun loudnessGainMb(mediaId: String?): Int? {
-        // Loudness normalization lives inside Sound Shaping now: it runs while
-        // Sound Shaping is on, levelling every track (stream or local file) to
-        // the target, and its Loudness slider is the dB trim on top.
-        if (!AppSettings.soundShapingEnabled.value) return null
         if (AppSettings.loudnessOffOnSpeaker.value &&
             AudioOutputStatus.current.value.routeKind == AudioRouting.Kind.PHONE
         ) return null
         val id = mediaId?.takeIf { it.isNotBlank() } ?: return null
-        // A measured local/downloaded figure is exact for the file on disk, so
-        // it wins over YouTube's catalogue estimate; streams still use that.
-        val loudnessDb = LocalLoudness.loudnessDbFor(id) ?: StreamResolver.loudnessDbFor(id) ?: return null
+        // Files on the device are levelled by Sound Shaping, which measures
+        // them and owns their Loudness slider. Online streams keep the old
+        // Loudness normalization switch, which never needed Sound Shaping.
+        val localDb = if (AppSettings.soundShapingEnabled.value) {
+            LocalLoudness.loudnessDbFor(id)
+        } else null
+        val youtubeDb = if (AppSettings.loudnessNormalization.value) {
+            StreamResolver.loudnessDbFor(id)
+        } else null
+        val loudnessDb = localDb ?: youtubeDb ?: return null
         return (-loudnessDb * 100.0).roundToInt().coerceIn(MIN_LOUDNESS_GAIN_MB, MAX_LOUDNESS_GAIN_MB)
     }
 

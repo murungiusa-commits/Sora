@@ -801,10 +801,12 @@ object AppSettings {
     val showVideoFullscreenButton = MutableStateFlow(true)
 
     /**
-     * Show a music video edge to edge like the full-bleed cover art, fading into
-     * the background before the controls, instead of inside a framed card.
+     * Music video look. True = Fill: the picture covers the whole player,
+     * cropped to fill with no letterbox. False = Fade: the picture sits zoomed
+     * out at the top at its own shape and its bottom edge fades into the
+     * artwork backdrop. Default is Fade.
      */
-    val borderlessVideo = MutableStateFlow(true)
+    val borderlessVideo = MutableStateFlow(false)
 
     /**
      * Low-end video mode: caps video at 360p and 30 fps, and drops background
@@ -1453,7 +1455,7 @@ object AppSettings {
         fullScreenVideoControlsAutoHide.value = prefs.getBoolean(KEY_FULL_SCREEN_VIDEO_CONTROLS_AUTO_HIDE, false)
         showMusicVideoPicture.value = prefs.getBoolean(KEY_SHOW_MUSIC_VIDEO_PICTURE, true)
         showVideoFullscreenButton.value = prefs.getBoolean(KEY_SHOW_VIDEO_FULLSCREEN_BUTTON, true)
-        borderlessVideo.value = prefs.getBoolean(KEY_BORDERLESS_VIDEO, true)
+        borderlessVideo.value = prefs.getBoolean(KEY_BORDERLESS_VIDEO, false)
         lowEndVideoMode.value = prefs.getBoolean(KEY_LOW_END_VIDEO_MODE, false)
         showVideoQualityButton.value = prefs.getBoolean(KEY_SHOW_VIDEO_QUALITY_BUTTON, true)
         videoTapTogglesBorderless.value = prefs.getBoolean(KEY_VIDEO_TAP_BORDERLESS, true)
