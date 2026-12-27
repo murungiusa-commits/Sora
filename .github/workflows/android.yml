@@ -40,7 +40,7 @@ jobs:
       run: chmod +x gradlew
 
     - name: Build Signed Prod Release APK
-      run: ./gradlew assembleProdRelease > build.log 2>&1; status=$?; tail -c 1000 build.log; exit $status
+      run: ./gradlew :app:assembleProdRelease > build.log 2>&1; status=$?; tail -c 1000 build.log; exit $status
 
     - name: Publish prod build failure to ci-logs
       if: failure()
