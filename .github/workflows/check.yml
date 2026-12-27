@@ -43,14 +43,7 @@ jobs:
       - run: chmod +x gradlew
 
       - name: Tests
-        run: ./gradlew testDevDebugUnitTest --stacktrace 2>&1 | tee test.log
-
-      - name: Upload test log
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: check-test-log
-          path: test.log
+        run: ./gradlew testDevDebugUnitTest
 
       - name: Build the dev APK
         run: ./gradlew assembleDevDebug
