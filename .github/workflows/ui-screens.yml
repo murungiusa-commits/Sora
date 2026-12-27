@@ -54,7 +54,12 @@ jobs:
         run: |
           # The release APK is armv7 only; the emulator needs an x86_64 build.
           sed -i 's/include("armeabi-v7a")/include("armeabi-v7a", "x86_64")/' app/build.gradle.kts
-          ./gradlew :app:assembleDevDebug -Pkisetsu.bundleWear=false --no-daemon
+          for attempt in 1 2 3 4; do
+            ./gradlew :app:assembleDevDebug -Pkisetsu.bundleWear=false --no-daemon && exit 0
+            echo "Gradle build attempt $attempt failed; retrying in 60s..."
+            sleep 60
+          done
+          exit 1
 
       - name: Capture UI screens
         timeout-minutes: 35

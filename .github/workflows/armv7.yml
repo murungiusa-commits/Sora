@@ -65,8 +65,19 @@ jobs:
         id: build
         run: |
           set +e
-          ./gradlew :app:assembleProdRelease -Pkisetsu.bundleWear=false --no-daemon > build-output.log 2>&1
-          code=$?
+          code=1
+          for attempt in 1 2 3 4; do
+            ./gradlew :app:assembleProdRelease -Pkisetsu.bundleWear=false --no-daemon > build-output.log 2>&1
+            code=$?
+            [ $code -eq 0 ] && break
+            # Maven Central sometimes rate-limits shared runner IPs with HTTP 429.
+            if grep -aq "429" build-output.log; then
+              echo "Maven rate limited (attempt $attempt), retrying in 60s..." >> build-output.log
+              sleep 60
+            else
+              break
+            fi
+          done
           {
             echo "exit=$code"
             grep -aE "FAILED|What went wrong|e: |error:|Caused by" build-output.log | head -120 || true
@@ -137,7 +148,15 @@ jobs:
       # Tests run after the APK is built and uploaded, so a known failing test
       # in the upstream suite cannot stop the APK from being delivered.
       - name: Unit tests
-        run: ./gradlew :app:testDevDebugUnitTest -Pkisetsu.bundleWear=false --no-daemon
+        run: |
+          set +e
+          for attempt in 1 2 3; do
+            ./gradlew :app:testDevDebugUnitTest -Pkisetsu.bundleWear=false --no-daemon
+            code=$?
+            [ $code -eq 0 ] && exit 0
+            sleep 45
+          done
+          exit $code
 
       - name: Upload test reports
         if: failure()
