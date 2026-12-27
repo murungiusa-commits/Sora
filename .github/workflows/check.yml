@@ -43,7 +43,7 @@ jobs:
       - run: chmod +x gradlew
 
       - name: Tests
-        run: ./gradlew testDevDebugUnitTest --stacktrace 2>&1 | tee test.log
+        run: ./gradlew testDevDebugUnitTest --stacktrace > test.log 2>&1; status=$?; cat test.log; exit $status
 
       - name: Upload test log
         if: failure()
