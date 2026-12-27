@@ -245,6 +245,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     packaging {
+        jniLibs {
+            // Both the automix onnxruntime AAR and sherpa-onnx bundle
+            // libonnxruntime.so; keep one copy.
+            pickFirsts += "lib/*/libonnxruntime.so"
+        }
         resources {
             // SMBJ's BouncyCastle and jspecify both ship this descriptor.
             excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
