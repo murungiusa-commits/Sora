@@ -831,7 +831,7 @@ object MusicVideoEngine {
         // audio song) while the old picture was still loaded. Drop it at once
         // instead of letting it play on beside the new audio.
         val current = audio.currentMediaItem?.toSong()
-        if (current == null || current.videoId != loadedId || current.localUri != loadedLocalUri || !wanted()) {
+        if (current == null || current.videoId != loadedId || current.localUri != loadedLocalUri || wanted() == null) {
             refresh()
             return
         }
