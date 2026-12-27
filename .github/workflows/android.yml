@@ -18,7 +18,7 @@ jobs:
       with:
         java-version: '17'
         distribution: 'temurin'
-        cache: gradle
+        cache: none
 
     - name: Setup Secrets (Keystore & local.properties)
       run: |
