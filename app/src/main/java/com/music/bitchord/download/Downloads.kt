@@ -855,6 +855,7 @@ object Downloads {
                     videoId = uri,
                     title = title.ifBlank { stem },
                     artist = artist.ifBlank { "Unknown Artist" },
+                    thumbnailUrl = null,
                     localUri = uri,
                     localDateAddedSeconds = added,
                     localDateModifiedSeconds = modified,
