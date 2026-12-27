@@ -13,6 +13,8 @@ jobs:
   android:
     name: Android
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -43,14 +45,26 @@ jobs:
       - run: chmod +x gradlew
 
       - name: Tests
-        run: ./gradlew testDevDebugUnitTest --stacktrace > test.log 2>&1; status=$?; cat test.log; exit $status
+        id: tests
+        run: |
+          set +e
+          ./gradlew testDevDebugUnitTest --stacktrace > test-output.log 2>&1
+          code=$?
+          { echo "exit=$code"; grep -aE "FAILED|tests completed|^e: |What went wrong|Unresolved" test-output.log | head -120; echo "--- tail ---"; tail -c 6000 test-output.log; } > test-failures.txt
+          cat test-failures.txt
+          exit $code
 
-      - name: Upload test log
+      - name: Publish failure report to ci-logs branch
         if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: check-test-log
-          path: test.log
+        run: |
+          git config user.email "sora-ci@users.noreply.github.com"
+          git config user.name "Sora CI"
+          git checkout --orphan ci-logs-tmp
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          cp test-failures.txt /tmp/test-failures.txt
+          git add -f test-failures.txt 2>/dev/null || true
+          git commit -q -m "CI failure report for ${GITHUB_SHA}" || true
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:ci-logs
 
       - name: Build the dev APK
         run: ./gradlew assembleDevDebug
