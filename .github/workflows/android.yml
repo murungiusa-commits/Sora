@@ -8,8 +8,6 @@ on:
 jobs:
   build-prod-release:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
 
     steps:
     - name: Checkout Repository
@@ -40,19 +38,7 @@ jobs:
       run: chmod +x gradlew
 
     - name: Build Signed Prod Release APK
-      run: ./gradlew assembleProdRelease > build.log 2>&1; status=$?; tail -c 8000 build.log; exit $status
-
-    - name: Publish failure report to ci-logs branch
-      if: failure()
-      run: |
-        git config user.email "sora-ci@users.noreply.github.com"
-        git config user.name "Sora CI"
-        { echo "exit=1"; grep -aE "FAILED|Method too large|Unresolved|What went wrong|e: " build.log | head -80; echo "--- tail ---"; tail -c 6000 build.log; } > build-failures.txt
-        git checkout --orphan ci-logs-tmp
-        git rm -rf --cached . >/dev/null 2>&1 || true
-        git add -f build-failures.txt
-        git commit -q -m "CI failure report for ${GITHUB_SHA}" || true
-        git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:ci-logs
+      run: ./gradlew assembleProdRelease
 
     - name: Upload APK Artifact
       uses: actions/upload-artifact@v4

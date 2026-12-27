@@ -63,6 +63,14 @@ kotlin {
     }
 }
 
+configurations.all {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "io.ktor") {
+            useVersion("3.5.2")
+        }
+    }
+}
+
 android {
     namespace = "com.music.bitchord.shared"
     compileSdk = 36

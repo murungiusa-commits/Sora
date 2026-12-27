@@ -69,6 +69,14 @@ val listenTogetherServer: String = (
  */
 val betaSuffix = ""
 
+configurations.all {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "io.ktor") {
+            useVersion("3.5.2")
+        }
+    }
+}
+
 android {
     namespace = "com.music.bitchord"
     // InnerTubeX's AAR requires compiling against 37; targetSdk (runtime behaviour) stays 36.
