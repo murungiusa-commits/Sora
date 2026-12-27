@@ -74,9 +74,10 @@ object SearchRanking {
                 artist.split(' ').any { it == token || (token.length >= 3 && it.startsWith(token)) }
             }
             var bonus = if (artistHit) 8 else 0
-            // Catalogued audio over the video upload, and shorter titles over
-            // long ones that merely contain the query.
-            if (!song.isVideo) bonus += 4
+            // Catalogued audio only wins a tie on a partial match; an exact
+            // title match stays where YouTube put it so a video the listener
+            // asked for is not pushed below its audio upload.
+            if (!song.isVideo && base < 100) bonus += 4
             bonus -= (title.length - wanted.length).coerceAtLeast(0).coerceAtMost(8) / 4
             return base + bonus
         }

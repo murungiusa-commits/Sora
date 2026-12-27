@@ -409,7 +409,7 @@ object MusicVideoEngine {
             // buffer only delays the first frame and holds decoder memory.
             .setLoadControl(
                 DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(5_000, 20_000, 500, 1_000)
+                    .setBufferDurationsMs(2_000, 8_000, 250, 500)
                     .build(),
             )
             .build()
