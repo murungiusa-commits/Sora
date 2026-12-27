@@ -646,6 +646,12 @@ private fun BitChordApp(
      * permanent pane.
      */
     var showNowPlaying by remember { mutableStateOf(false) }
+    // Set when the listener swipes the mini player down to stop everything;
+    // keeps the bar gone until a new track starts playing.
+    var miniPlayerDismissed by remember { mutableStateOf(false) }
+    LaunchedEffect(player.song) {
+        if (player.song != null) miniPlayerDismissed = false
+    }
     // The DAC's own volume while direct USB output owns it; the full player
     // has its own bar for that, so the HUD stays out of its way.
     androidx.compose.runtime.SideEffect { VolumeHud.suppressed = showNowPlaying }
@@ -4420,7 +4426,7 @@ private fun BitChordApp(
                     // The same mini player as every other tab: docked in the
                     // glass bar, or slim above the floating bar when glass
                     // is off. Search is no exception.
-                    if (!glassActive) player.song?.let { song ->
+                    if (!glassActive && !miniPlayerDismissed) player.song?.let { song ->
                         SlimMiniPlayer(
                             song = song,
                             isPlaying = player.isPlaying,
@@ -4439,7 +4445,7 @@ private fun BitChordApp(
                             onBlockedControl = showHostOnlyNotice,
                             dock = activeDock,
                             pull = playerSheetMotion.takeIf { !reducePlayerMotion },
-                            onDismiss = { controller?.stop(); controller?.clearMediaItems(); showNowPlaying = false },
+                            onDismiss = { controller?.stop(); controller?.clearMediaItems(); showNowPlaying = false; miniPlayerDismissed = true },
                             autoMixArtwork = miniArtwork,
                             useGlass = glassActive,
                             modifier = Modifier.fillMaxWidth(),
@@ -4455,7 +4461,7 @@ private fun BitChordApp(
                         onTabSelected = onTabSelected,
                         onActiveTabTap = onActiveTabTap,
                         scrollConnection = navBarScroll,
-                        song = if (glassActive) player.song else null,
+                        song = if (glassActive && !miniPlayerDismissed) player.song else null,
                         isPlaying = player.isPlaying,
                         isLoading = playPauseBusy,
                         animationsActive = !showNowPlaying,
