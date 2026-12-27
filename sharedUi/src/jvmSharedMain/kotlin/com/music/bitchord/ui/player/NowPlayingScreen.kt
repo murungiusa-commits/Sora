@@ -4329,7 +4329,7 @@ fun NowPlayingScreen(
                                 ) {
                                     MusicVideoSurface(
                                         videoId = song.videoId,
-                                        fit = false,
+                                        fit = true,
                                         onRenderedChanged = { videoRendered = it },
                                         modifier = Modifier.fillMaxSize(),
                                     )

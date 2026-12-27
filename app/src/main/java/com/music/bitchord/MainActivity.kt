@@ -4477,7 +4477,7 @@ private fun BitChordApp(
                         onBlockedControl = showHostOnlyNotice,
                         dock = activeDock,
                         pull = playerSheetMotion.takeIf { !reducePlayerMotion },
-                        onDismiss = { controller?.stop(); controller?.clearMediaItems(); showNowPlaying = false },
+                        onDismiss = { controller?.stop(); controller?.clearMediaItems(); showNowPlaying = false; miniPlayerDismissed = true },
                         autoMixArtwork = miniArtwork,
                         hazeState = hazeState,
                         modifier = Modifier.fillMaxWidth(),
