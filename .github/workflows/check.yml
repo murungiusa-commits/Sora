@@ -13,8 +13,6 @@ jobs:
   android:
     name: Android
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -48,19 +46,7 @@ jobs:
         run: ./gradlew :app:testDevDebugUnitTest
 
       - name: Build the dev APK
-        run: ./gradlew assembleDevDebug > devbuild.log 2>&1; status=$?; tail -c 4000 devbuild.log; exit $status
-
-      - name: Publish dev build failure to ci-logs
-        if: failure()
-        run: |
-          git config user.email "sora-ci@users.noreply.github.com"
-          git config user.name "Sora CI"
-          { echo "exit=1"; grep -aE "FAILED|Method too large|Unresolved|What went wrong|e: " devbuild.log | head -40; echo "--- tail ---"; tail -c 4000 devbuild.log; } > build-failures.txt
-          git checkout --orphan ci-logs-tmp
-          git rm -rf --cached . >/dev/null 2>&1 || true
-          git add -f build-failures.txt
-          git commit -q -m "CI failure report for ${GITHUB_SHA}" || true
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:ci-logs
+        run: ./gradlew :app:assembleDevDebug
 
       - name: Upload the dev APK
         uses: actions/upload-artifact@v4
