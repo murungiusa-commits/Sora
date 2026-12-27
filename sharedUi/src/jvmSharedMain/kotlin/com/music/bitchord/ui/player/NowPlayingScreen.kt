@@ -2165,7 +2165,7 @@ fun NowPlayingScreen(
     // The artwork's mesh for the video fade: its first row is the exact colour
     // row the backdrop starts with where the video ends, so fading the picture
     // into it leaves no visible line.
-    val videoSeamMesh = if (videoFade) {
+    val videoSeamMesh = if (videoFullBleed) {
         val seed = ambient.incoming?.mesh
         val snapKey = rememberAmbientSnapKey(ambient.snapKey(seed != null))
         val url = remoteArt ?: ambient.incoming?.resolvedUrl
@@ -3951,7 +3951,7 @@ fun NowPlayingScreen(
                                 // full-bleed video covers the still: its own seam fade
                                 // does that job without an offscreen buffer per frame.
                                 .then(
-                                    if ((videoFullBleed || videoFade) && videoRendered) {
+                                    if (videoFullBleed && videoRendered) {
                                         Modifier
                                     } else {
                                         Modifier.artworkBottomFade(::sleeveShown, ::stillFadeFraction)
@@ -4320,7 +4320,7 @@ fun NowPlayingScreen(
                                             // cut through a TextureView and only makes
                                             // the compositor copy the whole video into
                                             // an offscreen buffer every frame.
-                                            if ((videoFullBleed || videoFade) && videoRendered) {
+                                            if (videoFullBleed && videoRendered) {
                                                 Modifier
                                             } else {
                                                 Modifier.artworkBottomFade(::sleeveShown, ::stillFadeFraction)
@@ -4350,11 +4350,9 @@ fun NowPlayingScreen(
                                     // still fades into the backdrop's fallback
                                     // colour, so no hard or black line shows while
                                     // the mesh is loading.
-                                    if (videoFade) {
+                                    if (videoFullBleed && videoSeamMesh != null) {
                                         val seamFraction = if (playerBounds.height > 0) {
-                                            (playerBounds.width.toFloat() /
-                                                videoAspectState.value.coerceIn(1f, 2.4f) /
-                                                playerBounds.height)
+                                            (with(density) { heroHeight.toPx() } / playerBounds.height)
                                                 .coerceIn(0f, 1f)
                                         } else {
                                             0f
