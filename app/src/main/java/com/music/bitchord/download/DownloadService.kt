@@ -63,7 +63,7 @@ class DownloadService : Service() {
         if (intent?.action == ACTION_CANCEL_ALL) {
             Downloads.active.value.keys.toList().forEach(Downloads::cancel)
             shutdown(stopWork = true)
-            return START_NOT_STICKY
+            return START_STICKY
         }
 
         if (drain == null) {
@@ -75,10 +75,9 @@ class DownloadService : Service() {
             }
             notifier = scope.launch { reflectProgress() }
         }
-        // Not sticky: a queue is a list of things asked for in a session, and
-        // reviving the service without one would put up a notification about
-        // nothing.
-        return START_NOT_STICKY
+        // Sticky: an interrupted download queue is restored from disk by
+        // Downloads, so a revived service has something to drain.
+        return START_STICKY
     }
 
     /**

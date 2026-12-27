@@ -40,6 +40,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.OutputStream
 import java.io.File
@@ -81,12 +82,50 @@ object Downloads {
     private const val TAG = "BitChord"
     private const val KEY_SAVED_METADATA = "downloaded_tracks_metadata"
     private const val KEY_SAVED_COLLECTIONS = "downloaded_collections"
+    private const val KEY_PENDING_DOWNLOADS = "pending_downloads"
 
     private lateinit var prefs: SharedPreferences
     private val json = Json { ignoreUnknownKeys = true }
     private val serializer = MapSerializer(String.serializer(), String.serializer())
     private val metadataSerializer = MapSerializer(String.serializer(), SavedSongMetadata.serializer())
     private val collectionSerializer = MapSerializer(String.serializer(), SavedCollection.serializer())
+    private val pendingSerializer = MapSerializer(String.serializer(), QueuedSong.serializer())
+
+    /** A queued song in the form stored across restarts. */
+    @Serializable
+    private data class QueuedSong(
+        val videoId: String,
+        val title: String,
+        val artist: String,
+        val thumbnailUrl: String? = null,
+        val durationText: String? = null,
+        val albumName: String? = null,
+        val albumId: String? = null,
+        val isVideo: Boolean = false,
+    ) {
+        fun toSong() = Song(
+            videoId = videoId,
+            title = title,
+            artist = artist,
+            thumbnailUrl = thumbnailUrl,
+            durationText = durationText,
+            albumName = albumName,
+            albumId = albumId,
+            isVideo = isVideo,
+            isVideoOrigin = isVideo,
+        )
+    }
+
+    private fun Song.toQueued() = QueuedSong(
+        videoId = videoId,
+        title = title,
+        artist = artist,
+        thumbnailUrl = thumbnailUrl,
+        durationText = durationText,
+        albumName = albumName,
+        albumId = albumId,
+        isVideo = isVideo || isVideoOrigin,
+    )
 
     private val _active = MutableStateFlow<Map<String, DownloadState>>(emptyMap())
     val active: StateFlow<Map<String, DownloadState>> = _active.asStateFlow()
@@ -137,6 +176,9 @@ object Downloads {
     /** Waiting, in the order asked for. Guarded by [lock]. */
     private val pending = LinkedHashMap<String, Song>()
 
+    /** Taken off the queue but not yet finished. Kept so an interrupted run resumes. Guarded by [lock]. */
+    private val inflight = LinkedHashMap<String, Song>()
+
     private val lock = Any()
 
     /**
@@ -163,6 +205,31 @@ object Downloads {
         _collections.value = runCatching {
             json.decodeFromString(collectionSerializer, prefs.getString(KEY_SAVED_COLLECTIONS, null) ?: "{}")
         }.getOrDefault(emptyMap())
+        // Restore interrupted downloads so they resume instead of needing a
+        // fresh tap.
+        runCatching {
+            val restored = json.decodeFromString(pendingSerializer, prefs.getString(KEY_PENDING_DOWNLOADS, null) ?: "{}")
+            synchronized(lock) {
+                restored.forEach { (id, q) ->
+                    val song = q.toSong()
+                    if (id !in _saved.value) {
+                        pending[id] = song
+                        inflight.remove(id)
+                    }
+                }
+            }
+            _active.update { current ->
+                val next = current.toMutableMap()
+                restored.keys.forEach { id -> if (id !in _saved.value && id !in next) next[id] = DownloadState.Queued }
+                next
+            }
+        }
+        // Kick the service back to life if anything is waiting.
+        runCatching {
+            if (synchronized(lock) { pending.isNotEmpty() }) {
+                ContextCompat.startForegroundService(context, Intent(context, DownloadService::class.java))
+            }
+        }
     }
 
     // ---- Asking -------------------------------------------------------------
@@ -202,10 +269,11 @@ object Downloads {
             return
         }
         synchronized(lock) {
-            if (id in pending || id in running) return
+            if (id in pending || id in running || id in inflight) return
             pending[id] = song
         }
         _active.update { it + (id to DownloadState.Queued) }
+        persistQueue()
         DownloadSession.queued(song, from)
 
         val app = context.applicationContext
@@ -259,11 +327,13 @@ object Downloads {
     fun cancel(videoId: String) {
         val job = synchronized(lock) {
             pending.remove(videoId)
+            inflight.remove(videoId)
             if (videoId !in running) return@synchronized null
             running.remove(videoId)
         }
         job?.cancel()
         clear(videoId)
+        persistQueue()
         // A download the user called off is not something they need reminding to
         // check on, so it leaves the manager rather than sitting in it as a
         // permanent "cancelled" row.
@@ -291,11 +361,12 @@ object Downloads {
         val claimed = synchronized(lock) {
             songs.filter { song ->
                 val id = song.videoId
-                if (id in pending || id in running) {
+                if (id in pending || id in running || id in inflight) {
                     handled += id
                     false
                 } else {
                     running[id] = null
+                    inflight[id] = song
                     true
                 }
             }
@@ -304,6 +375,7 @@ object Downloads {
             _active.update { it + (song.videoId to DownloadState.Queued) }
             DownloadSession.queued(song, from)
         }
+        persistQueue()
         val slots = Semaphore(BATCH_WORKERS)
         try {
             coroutineScope {
@@ -987,11 +1059,16 @@ object Downloads {
      * instant where a track is in neither the queue nor the running slot and a
      * [cancel] for it would quietly do nothing.
      */
-    internal fun takeNext(): Song? = synchronized(lock) {
-        val entry = pending.entries.firstOrNull() ?: return null
-        pending.remove(entry.key)
-        running[entry.key] = null
-        entry.value
+    internal fun takeNext(): Song? {
+        val song = synchronized(lock) {
+            val entry = pending.entries.firstOrNull() ?: return null
+            pending.remove(entry.key)
+            running[entry.key] = null
+            inflight[entry.key] = entry.value
+            entry.value
+        }
+        persistQueue()
+        return song
     }
 
     /** Attach the job fetching [videoId], unless it has been cancelled meanwhile. */
@@ -1006,11 +1083,28 @@ object Downloads {
 
     /** [videoId] is finished, one way or another, and no longer holds a worker. */
     internal fun onIdle(videoId: String) {
-        synchronized(lock) { running.remove(videoId) }
+        synchronized(lock) {
+            running.remove(videoId)
+            inflight.remove(videoId)
+        }
+        persistQueue()
     }
 
     /** Whether anything is still queued or in flight — see [DownloadService]'s workers. */
     internal fun busy(): Boolean = synchronized(lock) { pending.isNotEmpty() || running.isNotEmpty() }
+
+    private fun persistQueue() {
+        if (!::prefs.isInitialized) return
+        val map = synchronized(lock) {
+            val out = LinkedHashMap<String, Song>()
+            pending.forEach { (k, v) -> out[k] = v }
+            inflight.forEach { (k, v) -> if (k !in out) out[k] = v }
+            out.mapValues { it.value.toQueued() }
+        }
+        runCatching {
+            prefs.edit().putString(KEY_PENDING_DOWNLOADS, json.encodeToString(pendingSerializer, map)).apply()
+        }
+    }
 
     /**
      * The service is gone, so nothing is running any more.
@@ -1781,12 +1875,24 @@ object Downloads {
 
     /** Back to "not downloaded" — used for success, where [saved] takes over, and for cancellation. */
     private fun clear(videoId: String) {
+        synchronized(lock) {
+            pending.remove(videoId)
+            inflight.remove(videoId)
+            running.remove(videoId)
+        }
         _active.update { it - videoId }
+        persistQueue()
     }
 
     private fun fail(videoId: String, reason: String) {
+        synchronized(lock) {
+            pending.remove(videoId)
+            inflight.remove(videoId)
+            running.remove(videoId)
+        }
         _active.update { it + (videoId to DownloadState.Failed(reason)) }
         DownloadSession.failed(videoId, reason)
+        persistQueue()
     }
 
     /**

@@ -118,6 +118,31 @@ object InnertubeParser {
                     }
                 }
             }
+            // YouTube's All tab also hands videos and releases as two-row cards.
+            // Read them too, so they are not dropped from the mixed page.
+            collectRenderers(response, "musicTwoRowItemRenderer").forEach { renderer ->
+                val shelf = parseTwoRowItem(renderer) ?: return@forEach
+                if (shelf.videoId != null && shelf.browseId == null) {
+                    val song = Song(
+                        videoId = shelf.videoId,
+                        title = shelf.title,
+                        artist = artistFromSubtitle(shelf.subtitle),
+                        thumbnailUrl = shelf.thumbnailUrl,
+                        isVideo = shelf.isVideo,
+                    )
+                    val keep = if (videosOnly) song.isVideo else includeVideos || !song.isVideo
+                    if (keep && seen.add("v:${song.videoId}")) add(SearchResult.Track(song))
+                } else if (shelf.browseId != null) {
+                    val browseId = shelf.browseId
+                    val type = when {
+                        browseId.startsWith("UC") -> BrowseType.ARTIST
+                        browseId.startsWith("MPRE") -> BrowseType.ALBUM
+                        browseId.startsWith("VL") || browseId.startsWith("PL") -> BrowseType.PLAYLIST
+                        else -> BrowseType.OTHER
+                    }
+                    if (seen.add("b:$browseId")) add(SearchResult.Browse(BrowseItem(browseId, shelf.title, shelf.subtitle, shelf.thumbnailUrl, type)))
+                }
+            }
         }
         return SearchPage(parsed, continuationToken(response))
     }
