@@ -649,9 +649,6 @@ private fun BitChordApp(
     // Set when the listener swipes the mini player down to stop everything;
     // keeps the bar gone until a new track starts playing.
     var miniPlayerDismissed by remember { mutableStateOf(false) }
-    LaunchedEffect(player.song) {
-        if (player.song != null) miniPlayerDismissed = false
-    }
     // The DAC's own volume while direct USB output owns it; the full player
     // has its own bar for that, so the HUD stays out of its way.
     androidx.compose.runtime.SideEffect { VolumeHud.suppressed = showNowPlaying }
@@ -1201,6 +1198,9 @@ private fun BitChordApp(
     }
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
+    LaunchedEffect(player.song) {
+        if (player.song != null) miniPlayerDismissed = false
+    }
     val queueUndo by QueueScreenUndo.notice.collectAsStateWithLifecycle()
     // A music video's picture follows this controller's clock — see [MusicVideoEngine].
     DisposableEffect(controller) {
