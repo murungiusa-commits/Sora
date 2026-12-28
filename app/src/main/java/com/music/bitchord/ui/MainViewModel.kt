@@ -752,7 +752,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
 
-    /** Set once per launch if the update feed has a version newer than this build. */
+    /** Set once per launch if GitHub has a release newer than this build. */
     val updateAvailable: StateFlow<AppUpdateChecker.UpdateInfo?> = AppUpdateChecker.available
 
     // ---- Ratings, library and playlists -------------------------------------

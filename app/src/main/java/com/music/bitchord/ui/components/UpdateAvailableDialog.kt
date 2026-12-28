@@ -170,7 +170,8 @@ fun UpdateAvailableDialog(
                     textAlign = TextAlign.Center,
                 )
 
-                // A tap opens the update page.
+                // Both sources: the user's fork and the upstream project. A tap
+                // opens that release's page, so either one is one step away.
                 if (updates.isNotEmpty()) {
                     Column(
                         modifier = Modifier
@@ -180,7 +181,7 @@ fun UpdateAvailableDialog(
                     ) {
                         updates.forEach { info ->
                             Text(
-                                text = "v${info.version}",
+                                text = "${info.sourceLabel}: v${info.version}",
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
                                     .clickable { onOpenReleaseFor(info) }

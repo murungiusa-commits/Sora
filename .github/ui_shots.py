@@ -365,6 +365,26 @@ if tap_text(["Search"], scrolls=0):
             sh(["adb", "shell", "input", "swipe", "980", str(y), "120", str(y), "300"])
             time.sleep(1.5)
 
+# Try to play the first video result so the video path is exercised.
+debug("trying to play a video result")
+time.sleep(2)
+for attempt in range(3):
+    root = dump(f"ui-video-tap-{attempt}.xml")
+    target = None
+    for node in (root.iter("node") if root is not None else []):
+        b = bounds(node)
+        if b and node.attrib.get("clickable") == "true" and b[1] > 420 and b[1] < 1500:
+            target = node
+            break
+    if target is not None:
+        tap_node(target, wait=3.0)
+        time.sleep(12)
+        dismiss_dialogs()
+        shot("12-video-playback.png")
+        dump("ui-video-playback.xml")
+        break
+    time.sleep(2)
+
 for name in sorted(os.listdir(OUT)):
     if name.endswith(".png"):
         print("result", name, os.path.getsize(os.path.join(OUT, name)), flush=True)

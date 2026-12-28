@@ -3,7 +3,6 @@ package com.music.bitchord.playback.smart
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
-import com.music.bitchord.BuildConfig
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.settings.AppSettings
 import kotlinx.coroutines.CoroutineScope
@@ -47,8 +46,8 @@ object AutomixModels {
      * below, so new weights need a new app version, not just new assets. On
      * disk they keep the plain names.
      */
-    private val releaseUrl: String
-        get() = BuildConfig.ASSET_BASE_URL.trimEnd('/') + "/model_"
+    private const val RELEASE_URL =
+        "https://github.com/hanzeroe-lang/Sora/releases/latest/download/model_"
 
     val BEAT = Model(
         BeatTracker.MODEL_ASSET,
@@ -192,10 +191,7 @@ object AutomixModels {
     private fun fetch(model: Model, progress: (Long) -> Unit) {
         val target = fileFor(model) ?: return
         val part = File(target.parentFile, "${model.fileName}.part")
-        if (BuildConfig.ASSET_BASE_URL.isBlank()) {
-            throw IOException("Asset server is not configured")
-        }
-        val url = releaseUrl + model.fileName
+        val url = RELEASE_URL + model.fileName
         val request = Request.Builder().url(url).build()
         Log.i(TAG, "Fetching $url")
         Http.client.newCall(request).execute().use { response ->
