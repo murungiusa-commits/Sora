@@ -139,7 +139,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.2.127"
+          TAG="v1.2.128"
           APK=$(ls app/build/outputs/apk/prod/release/*armeabi-v7a*.apk | head -1)
           cp "$APK" "$RUNNER_TEMP/sora-armv7-$TAG.apk"
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
@@ -149,7 +149,7 @@ jobs:
               --repo "${{ github.repository }}" \
               --target "${{ github.sha }}" \
               --title "Sora $TAG (armeabi-v7a)" \
-              --notes "What's new in v1.2.127: the video fade is back as a setting — Settings has Video look with two options: Fade (zoomed-out video at the top whose bottom edge dissolves into the background, no black line) and Fill (video covers the whole player, cropped, no black bars); the black seam line is gone; swipe down on the mini player stops and dismisses playback; downloaded music videos show their picture and fill the screen; video smoothness improved for low-end, mid-range and high-end phones and video stops when audio moves to another track; search puts the exact song or video first; Home rows mark videos clearly; the online loudness normalization switch is back for streams while Sound Shaping's loudness stays for local files and downloads; downloads continue when the app is closed and reopened; plus all previous features."
+              --notes "What's new in v1.2.128: improved crash capture — crashes are now saved to internal and external storage with full device/version info, kept as history, fsynced, and shown in-app on next launch with a copyable trace; the crash shield is re-armed after startup; plus all previous features."
           fi
 
       # Tests run after the APK is built and uploaded, so a known failing test
