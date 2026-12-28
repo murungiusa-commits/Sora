@@ -234,6 +234,9 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // The public "apps open right now" count; see Presence.
         com.music.bitchord.data.presence.AndroidPresence.install(this)
         backgroundInit.join()
+        // Re-arm the crash shield after startup inits, in case one of them
+        // installed its own uncaught-exception handler on top of ours.
+        runCatching { CrashShield.install(this) }
     }
 
     /**
