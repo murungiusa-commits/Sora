@@ -14,21 +14,30 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Request
 import java.io.File
 
 /**
- * BitChord ships as a sideloaded APK off GitHub Releases rather than through
- * a store, so there's nothing to push an update notice on its own — this
- * polls the repo's "latest release" once per launch and compares its tag
- * against the running build.
+ * Checks a neutral update feed once per launch and compares its version with
+ * the running build. The feed address is supplied at build time through
+ * [BuildConfig.UPDATE_FEED_URL]; it is not a source host name, so the app
+ * carries no repository link.
  *
- * The update itself is also handled here: the release's `.apk` asset is
- * downloaded into the app's cache and handed to the system package installer,
- * so the whole round trip stays inside the app instead of bouncing out to a
- * browser.
+ * Expected feed JSON:
+ *
+ *     {
+ *       "version": "1.2.128",
+ *       "apk_url": "https://example.com/app.apk",
+ *       "page_url": "https://example.com/download",
+ *       "notes": "What's new..."
+ *     }
+ *
+ * `tag_name`, `html_url` and `body` are also accepted for compatibility.
+ *
+ * The update itself is handled here: the APK is downloaded into the app's
+ * cache and handed to the system package installer, so the whole round trip
+ * stays inside the app instead of bouncing out to a browser.
  */
 object AppUpdateChecker {
 
@@ -36,36 +45,18 @@ object AppUpdateChecker {
         val version: String,
         val releaseUrl: String,
         val apkUrl: String?,
-        /** The release's own Markdown body, shown as this update's "what's new". */
+        /** The feed's own Markdown body, shown as this update's "what's new". */
         val notes: String?,
-        /** Which GitHub repository this release came from, e.g. "murungiusa-commits/Sora". */
-        val repo: String = UPSTREAM_REPO,
-    ) {
-        /** Short name of the source, for the update dialog. */
-        val sourceLabel: String
-            get() = when (repo) {
-                OWN_REPO -> "Your Sora"
-                UPSTREAM_REPO -> "Upstream Sora"
-                else -> repo
-            }
-    }
+    )
 
     private const val CACHE_SUBDIR = "updates"
-
-    /** The original project, and this user's fork, both checked on every launch. */
-    const val OWN_REPO = "murungiusa-commits/Sora"
-    const val UPSTREAM_REPO = "hanzeroe-lang/Sora"
-    private val REPOS = listOf(OWN_REPO, UPSTREAM_REPO)
-
-    private fun latestReleaseUrl(repo: String) =
-        "https://api.github.com/repos/$repo/releases/latest"
 
     private val json = Json { ignoreUnknownKeys = true }
 
     private val _available = MutableStateFlow<UpdateInfo?>(null)
     val available = _available.asStateFlow()
 
-    /** Every source with a newer release, newest first. Lets the UI show both repos. */
+    /** Every available update, newest first, for the update dialog. */
     private val _allAvailable = MutableStateFlow<List<UpdateInfo>>(emptyList())
     val allAvailable = _allAvailable.asStateFlow()
 
@@ -85,12 +76,14 @@ object AppUpdateChecker {
     private var downloadCancelled = false
 
     suspend fun check() = withContext(Dispatchers.IO) {
-        // Both repositories are asked even when one fails: a fork that has no
-        // releases yet must not hide an update published upstream.
-        val found = REPOS.mapNotNull { repo -> runCatching { fetchLatest(repo) }.getOrNull() }
-        val ordered = found.sortedWith(
-            compareBy<UpdateInfo> { if (it.repo == OWN_REPO) 0 else 1 },
-        )
+        val feedUrl = BuildConfig.UPDATE_FEED_URL.trim()
+        if (feedUrl.isEmpty()) {
+            _allAvailable.value = emptyList()
+            _available.value = null
+            return@withContext
+        }
+        val found = runCatching { fetchLatest(feedUrl) }.getOrNull()
+        val ordered = listOfNotNull(found)
         val newer = ordered
             .filter { isNewer(it.version, BuildConfig.VERSION_NAME) }
             .sortedWith { a, b -> compareVersions(b.version, a.version) }
@@ -98,21 +91,25 @@ object AppUpdateChecker {
         _available.value = newer.firstOrNull()
     }
 
-    private fun fetchLatest(repo: String): UpdateInfo? {
-        val request = Request.Builder().url(latestReleaseUrl(repo)).build()
+    private fun fetchLatest(feedUrl: String): UpdateInfo? {
+        val request = Request.Builder().url(feedUrl).build()
         val body = Http.client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) null else response.body?.string()
         } ?: return null
         val release = json.parseToJsonElement(body) as? JsonObject ?: return null
-        val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: return null
-        val url = release["html_url"]?.jsonPrimitive?.contentOrNull ?: return null
-        val apkUrl = apkAssetUrl(release)
-        val notes = release["body"]?.jsonPrimitive?.contentOrNull
+        val tag = (release["version"] ?: release["tag_name"])?.jsonPrimitive?.contentOrNull
+            ?: return null
+        val apkUrl = (release["apk_url"] ?: release["apkUrl"])?.jsonPrimitive?.contentOrNull
+        val pageUrl = (release["page_url"] ?: release["pageUrl"] ?: release["html_url"])
+            ?.jsonPrimitive?.contentOrNull
+            ?: apkUrl
+            ?: return null
+        val notes = (release["notes"] ?: release["body"])?.jsonPrimitive?.contentOrNull
         val latest = tag
             .removePrefix("kisetsu-v")
             .removePrefix("kisetsu-")
             .removePrefix("v")
-        return UpdateInfo(latest, url, apkUrl, notes, repo)
+        return UpdateInfo(latest, pageUrl, apkUrl, notes)
     }
 
     /** Orders two dotted version strings, newest first when used as a comparator. */
@@ -142,48 +139,6 @@ object AppUpdateChecker {
     }
 
     /**
-     * One release carries the phone app and the TV app, each as a universal
-     * APK plus per-ABI splits:
-     *
-     *     BitChord-v1.8.apk     BitChord-v1.8_arm64-v8a.apk     ...
-     *     BitChordTV-v1.8.apk   BitChordTV-v1.8_arm64-v8a.apk   ...
-     *
-     * so this app's APKs are the ones named with its own
-     * [BuildConfig.UPDATE_APK_PREFIX] — it never matches a TV/other file,
-     * since the prefix ends at the hyphen. The universal build (no `_ABI`
-     * suffix) is taken first, as it installs anywhere; failing that, the split
-     * for this device's ABI. A release with neither leaves
-     * [UpdateInfo.apkUrl] null and the UI falls back to opening the releases
-     * page.
-     */
-    private fun apkAssetUrl(release: JsonObject): String? = runCatching {
-        val apks = release["assets"]?.jsonArray
-            ?.mapNotNull { it as? JsonObject }
-            ?.mapNotNull { asset ->
-                val name = asset["name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-                val url = asset["browser_download_url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-                val ours = name.startsWith(BuildConfig.UPDATE_APK_PREFIX, ignoreCase = true) &&
-                    name.endsWith(".apk", ignoreCase = true) &&
-                    asset["state"]?.jsonPrimitive?.contentOrNull == "uploaded"
-                if (ours) name.removeSuffix(".apk").removeSuffix(".APK") to url else null
-            }
-            .orEmpty()
-        // Prefer this device's ABI split: it carries only one set of native
-        // libraries instead of every ABI, so the download is much smaller
-        // (less data, storage and install work). Fall back to the universal
-        // build, which runs anywhere. Our asset names use "-<abi>" but older
-        // releases used "_<abi>", so accept both.
-        Build.SUPPORTED_ABIS.firstNotNullOfOrNull { abi ->
-            apks.firstOrNull { (name, _) ->
-                name.endsWith("-$abi", ignoreCase = true) || name.endsWith("_$abi", ignoreCase = true)
-            }?.second
-        } ?: apks.firstOrNull { (name, _) ->
-            name.endsWith("-universal", ignoreCase = true) || name.endsWith("_universal", ignoreCase = true)
-        }?.second
-            ?: apks.firstOrNull { (name, _) -> '_' !in name }?.second
-    }.getOrNull()
-
-    /**
      * Streams the current update's APK into the app cache, reporting progress
      * through [download]. A finished file survives a cancelled dialog: until
      * the state is reset, "Install Now" comes straight back without a second
@@ -199,7 +154,7 @@ object AppUpdateChecker {
             val dir = File(context.cacheDir, CACHE_SUBDIR).apply { mkdirs() }
             // Drop anything left over from an earlier attempt.
             dir.listFiles()?.forEach { it.delete() }
-            val target = File(dir, "kisetsu-${info.version}.apk")
+            val target = File(dir, "sora-${info.version}.apk")
 
             val request = Request.Builder().url(url).build()
             Http.client.newCall(request).execute().use { response ->

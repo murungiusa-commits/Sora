@@ -2,6 +2,7 @@ package com.music.bitchord.playback.smart
 
 import android.content.Context
 import android.util.Log
+import com.music.bitchord.BuildConfig
 import com.music.bitchord.data.Http
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,8 +20,8 @@ object WhisperModels {
 
     class Model(val fileName: String, val bytes: Long, val sha256: String)
 
-    private const val RELEASE_URL =
-        "https://github.com/hanzeroe-lang/Sora/releases/latest/download/whisper_"
+    private val releaseUrl: String
+        get() = BuildConfig.ASSET_BASE_URL.trimEnd('/') + "/whisper_"
 
     val ENCODER = Model(
         "tiny-encoder.int8.onnx",
@@ -91,8 +92,12 @@ object WhisperModels {
     private fun download(model: Model): Boolean {
         val target = fileFor(model)
         val partial = File(target.absolutePath + ".part")
+        if (BuildConfig.ASSET_BASE_URL.isBlank()) {
+            Log.w(TAG, "ASSET_BASE_URL is not set; cannot fetch ${model.fileName}")
+            return false
+        }
         return try {
-            val request = Request.Builder().url(RELEASE_URL + model.fileName).build()
+            val request = Request.Builder().url(releaseUrl + model.fileName).build()
             Http.client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     Log.w(TAG, "fetch ${model.fileName}: HTTP ${response.code}")

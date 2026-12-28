@@ -33,6 +33,16 @@ val lastfmSecret: String = (
         ?: System.getenv("LASTFM_SECRET")
         ?: ""
     ).trim()
+val updateFeedUrl: String = (
+    localProps.getProperty("UPDATE_FEED_URL")
+        ?: System.getenv("UPDATE_FEED_URL")
+        ?: ""
+    ).trim()
+val assetBaseUrl: String = (
+    localProps.getProperty("ASSET_BASE_URL")
+        ?: System.getenv("ASSET_BASE_URL")
+        ?: ""
+    ).trim().trimEnd('/')
 
 /*
  * Where Listen Together's party server lives. Not a credential — it is a public
@@ -118,6 +128,8 @@ android {
         // apart by name (BitChordTV-v1.8.apk, BitChordTV-v1.8_x86_64.apk), so
         // the updater installs the TV app here, never the phone app. See
         // AppUpdateChecker.apkAssetUrl.
+        buildConfigField("String", "UPDATE_FEED_URL", "\"${updateFeedUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        buildConfigField("String", "ASSET_BASE_URL", "\"${assetBaseUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         buildConfigField("String", "UPDATE_APK_PREFIX", "\"BitChordTV-\"")
     }
 

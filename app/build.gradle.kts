@@ -65,6 +65,21 @@ val addonAuthServer: String = (
         ?: "https://bitchord-auth.kushagrasingh.in"
     ).trim().trimEnd('/')
 
+/*
+ * Update feed and asset host. Both are set from local.properties / CI secrets
+ * so the app carries no source-repository address.
+ */
+val updateFeedUrl: String = (
+    localProps.getProperty("UPDATE_FEED_URL")
+        ?: System.getenv("UPDATE_FEED_URL")
+        ?: ""
+    ).trim()
+val assetBaseUrl: String = (
+    localProps.getProperty("ASSET_BASE_URL")
+        ?: System.getenv("ASSET_BASE_URL")
+        ?: ""
+    ).trim().trimEnd('/')
+
 // See the root build.gradle.kts: one version for the phone and its watch app.
 val betaSuffix = rootProject.extra["kisetsuProBetaSuffix"] as String
 
@@ -113,9 +128,9 @@ android {
             "ADDON_AUTH_URL",
             "\"${addonAuthServer.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
         )
-        // Which release assets are this app's: the phone and TV APKs ship in
-        // the same GitHub release, told apart by file name. See
-        // AppUpdateChecker.apkAssetUrl.
+        // Neutral update feed and asset host, supplied at build time.
+        buildConfigField("String", "UPDATE_FEED_URL", "\"${updateFeedUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        buildConfigField("String", "ASSET_BASE_URL", "\"${assetBaseUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         buildConfigField("String", "UPDATE_APK_PREFIX", "\"kisetsu-\"")
     }
 

@@ -57,7 +57,7 @@ fun TvUpdateDialog(update: AppUpdateChecker.UpdateInfo, onDismiss: () -> Unit) {
     TvDialog(
         title = "BitChord ${update.version} Is Available",
         message = when {
-            update.apkUrl == null -> "Scan the code with your phone to get this update from GitHub."
+            update.apkUrl == null -> "Scan the code with your phone to get this update."
             state is DownloadState.Ready -> "Downloaded. Select Install Now to update."
             state is DownloadState.Failed -> (state as DownloadState.Failed).message
             else -> null

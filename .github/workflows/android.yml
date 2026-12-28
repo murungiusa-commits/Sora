@@ -21,18 +21,28 @@ jobs:
         cache: gradle
 
     - name: Setup Secrets (Keystore & local.properties)
+      env:
+        KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       run: |
         echo "LASTFM_API_KEY=${{ secrets.LASTFM_API_KEY }}" > local.properties
         echo "LASTFM_SECRET=${{ secrets.LASTFM_SECRET }}" >> local.properties
         echo "LISTEN_TOGETHER_SERVER=${{ secrets.LISTEN_TOGETHER_SERVER }}" >> local.properties
+        echo "UPDATE_FEED_URL=${{ secrets.UPDATE_FEED_URL }}" >> local.properties
+        echo "ASSET_BASE_URL=${{ secrets.ASSET_BASE_URL }}" >> local.properties
 
-        # Use the release keystore committed to the repo (the one the armv7
-        # workflow and existing users are signed with).
+        if [ -z "$KEYSTORE_BASE64" ]; then
+          echo "KEYSTORE_BASE64 secret is missing or empty" >&2
+          exit 1
+        fi
+        printf '%s' "$KEYSTORE_BASE64" | base64 -d > release.jks
         {
           echo "storeFile=release.jks"
-          echo "storePassword=sora(1982)"
-          echo "keyAlias=sora"
-          echo "keyPassword=sora(1982)"
+          echo "storePassword=$KEYSTORE_PASSWORD"
+          echo "keyAlias=$KEY_ALIAS"
+          echo "keyPassword=$KEY_PASSWORD"
         } > keystore.properties
 
     - name: Grant execute permission for gradlew

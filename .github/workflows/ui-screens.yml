@@ -41,6 +41,8 @@ jobs:
           echo "LASTFM_API_KEY=${{ secrets.LASTFM_API_KEY }}" >> local.properties
           echo "LASTFM_SECRET=${{ secrets.LASTFM_SECRET }}" >> local.properties
           echo "LISTEN_TOGETHER_SERVER=${{ secrets.LISTEN_TOGETHER_SERVER }}" >> local.properties
+          echo "UPDATE_FEED_URL=${{ secrets.UPDATE_FEED_URL }}" >> local.properties
+          echo "ASSET_BASE_URL=${{ secrets.ASSET_BASE_URL }}" >> local.properties
 
       - run: chmod +x gradlew
 
