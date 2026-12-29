@@ -1081,6 +1081,9 @@ fun NowPlayingScreen(
     // A tap on a music video zooms it out of its fade into the framed card,
     // and a tap on the card zooms it back out to the fade.
     var videoZoomedOut by remember(song.videoId) { mutableStateOf(false) }
+    // A tap on a Canvas or moving artwork toggles it between normal size and
+    // full screen. Null follows the default for the clip's source.
+    var canvasExpandedOverride by remember(song.videoId) { mutableStateOf<Boolean?>(null) }
     val borderlessVideo = if (videoTapTogglesBorderless) {
         videoTapBorderless ?: borderlessVideoSetting
     } else {
@@ -1089,6 +1092,7 @@ fun NowPlayingScreen(
     LaunchedEffect(song.videoId, borderlessVideoSetting, videoTapTogglesBorderless) {
         videoTapBorderless = null
         videoZoomedOut = false
+        canvasExpandedOverride = null
     }
     val lowEndVideoMode by PlayerSettings.lowEndVideoMode.collectAsStateWithLifecycle()
     val sessionCanvas = rememberCanvasArtwork(song)?.takeUnless { videoMode }
@@ -1699,8 +1703,18 @@ fun NowPlayingScreen(
     // ignored [fullBleedArt] entirely, so turning the setting off still left a
     // clip running the full screen. CanvasArtworkPlayer masks itself on every
     // API level now, and both layers answer to this.
+    // A Canvas or moving artwork is full screen until a tap asks for normal
+    // size (Spotify's Canvas starts full, other providers follow the setting).
+    val canvasDefaultExpanded = if (canvas?.source == CanvasSource.SPOTIFY) true else fullBleedArt
+    val canvasExpanded = canvasExpandedOverride ?: canvasDefaultExpanded
+    val canvasExpandedAvailable = canvas != null && playerFillsWindow(windowWidth)
+    val canvasTapToggle = Modifier.clickable(
+        interactionSource = remember { MutableInteractionSource() },
+        indication = null,
+    ) { if (canvasExpandedAvailable) canvasExpandedOverride = !canvasExpanded }
     val spotifyCanvasOnPhone = canvas?.source == CanvasSource.SPOTIFY &&
         playerFillsWindow(windowWidth) &&
+        canvasExpanded &&
         !(fullScreenVideo && !fullScreenVideoHeavyFeatures && videoMode)
     // Spotify Canvas is the player background on a phone, independent of the
     // still-art full-bleed preference. Other providers and static artwork keep
@@ -1713,7 +1727,7 @@ fun NowPlayingScreen(
     val videoFade = videoMode && !borderlessVideo && !squareVideo && playerFillsWindow(windowWidth) && !videoZoomedOut
     val heroMode = videoFullBleed || videoFade || (!videoMode && (
         spotifyCanvasOnPhone ||
-            (fullBleedArt && playerFillsWindow(windowWidth))
+            ((if (canvas != null) canvasExpanded else fullBleedArt) && playerFillsWindow(windowWidth))
         ))
 
     // Whether there's a still image to blow out — a placeholder tile is a card
@@ -3151,6 +3165,7 @@ fun NowPlayingScreen(
                                     if (fullscreen || portrait) Modifier.fillMaxSize()
                                     else Modifier.fillMaxWidth().height(heroHeight),
                                 )
+                                .then(canvasTapToggle)
                                 .hazeSource(playerHaze),
                         )
                     }
@@ -3689,7 +3704,7 @@ fun NowPlayingScreen(
                         // card. Zero until there is a banner to be, which is to say
                         // until [heroHeight] and the player's width have been measured.
                         fun bannerShare(): Float = if (heroHeight > 0.dp && playerBounds.width > 0) {
-                            autoMixStaticSleeveShare(fullBleedArt || videoFullBleed || videoFade, heroT.value, heroIncomingStill != null)
+                            autoMixStaticSleeveShare((canvas != null && canvasExpanded) || fullBleedArt || videoFullBleed || videoFade, heroT.value, heroIncomingStill != null)
                         } else 0f
                         // How much of the banner is on screen: its share, given up as
                         // the sleeve collapses — the same movement as the collapse
@@ -4159,7 +4174,7 @@ fun NowPlayingScreen(
                                             refreshFrameEveryMs = if (
                                                 standby || !canvasOwnsAmbient || tabletArtworkBackdrop || lyricsOpen || queueOpen || dockMoving
                                             ) null else meshRefreshMs,
-                                            modifier = Modifier.fillMaxSize(),
+                                            modifier = Modifier.fillMaxSize().then(canvasTapToggle),
                                         )
                                     }
                                     val incoming = autoMixFrames?.incoming

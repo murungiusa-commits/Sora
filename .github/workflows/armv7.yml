@@ -139,9 +139,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.2.130"
+          TAG="v1.2.131"
           APK=$(ls app/build/outputs/apk/prod/release/*armeabi-v7a*.apk | head -1)
-          ASSET="kisetsu-$TAG-armeabi-v7a.apk"
+          ASSET="sora-$TAG-armeabi-v7a.apk"
           cp "$APK" "$RUNNER_TEMP/$ASSET"
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
             gh release upload "$TAG" "$RUNNER_TEMP/$ASSET" --clobber --repo "${{ github.repository }}"
@@ -150,7 +150,7 @@ jobs:
               --repo "${{ github.repository }}" \
               --target "${{ github.sha }}" \
               --title "Sora $TAG (armeabi-v7a)" \
-              --notes "What's new in v1.2.130: video fade now blends into the artwork theme with no black band, and tapping a video zooms it out to the framed card; full-screen video options are removed; search demotes and drops random videos; downloaded videos keep their video label and play as video; in-app updates now find the release APK and install it; plus all fixes from 1.2.129."
+              --notes "What's new in v1.2.131: tap a Canvas or moving artwork to toggle between normal size and full screen (nothing else); the release APK is named sora- again; in-app updates find and install this release; includes all fixes from 1.2.130."
           fi
 
       # Tests run after the APK is built and uploaded, so a known failing test
