@@ -2971,9 +2971,7 @@ fun NowPlayingScreen(
                             seamTarget = {
                                 val stillBottom = stillBottomPx()
                                 when {
-                                    videoFade && playerBounds.width > 0 -> with(density) {
-                                        (playerBounds.width / videoAspectState.value.coerceIn(1f, 2.4f)).toDp()
-                                    }
+                                    videoFade && playerBounds.width > 0 -> heroHeight
                                     clipPortrait -> clipBottom
                                     stillBottom > 0f -> with(density) { stillBottom.toDp() }
                                     heroMode -> heroHeight

@@ -1458,6 +1458,7 @@ object Downloads {
         }
         if (track.isVideo && row == null) {
             videoRoute(context, track)?.let { return it }
+            error("Couldn't download this video")
         }
         fromSources(track, quality)?.let { kept ->
             sourceRoute(context, track, kept)?.let { return it }
