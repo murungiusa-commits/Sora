@@ -291,7 +291,7 @@ private val VERSION_PILL_ART_INSET = 12.dp
  * short enough to still be reading as artwork where it ends reads as a picture
  * that was cut off rather than one that ran out.
  */
-private const val HERO_FADE_FRACTION = 0.34f
+private const val HERO_FADE_FRACTION = 0.26f
 /** Kept transparent so the cover remains edge-to-edge, while aiding icon contrast. */
 
 /**
@@ -2182,7 +2182,7 @@ fun NowPlayingScreen(
     // The artwork's mesh for the video fade: its first row is the exact colour
     // row the backdrop starts with where the video ends, so fading the picture
     // into it leaves no visible line.
-    val videoSeamMesh = if (videoFullBleed) {
+    val videoSeamMesh = if (videoFullBleed || videoFade) {
         val seed = ambient.incoming?.mesh
         val snapKey = rememberAmbientSnapKey(ambient.snapKey(seed != null))
         val url = remoteArt ?: ambient.incoming?.resolvedUrl
@@ -3758,17 +3758,14 @@ fun NowPlayingScreen(
                                 val thumb = Rect(Offset(fromStart(0f, thumbW), 0f), Size(thumbW, thumbH))
                                 return lerp(full, thumb, p())
                             }
-                            // Fade look: full width at the top, at the video's own
-                            // aspect, zoomed out under the controls. Its bottom
-                            // edge is faded into the backdrop by [MeshSeamFade].
+                            // Fade look: full width at the top, filling the
+                            // banner like the cover art, cropped to fill with no
+                            // letterbox. Its bottom edge fades into the backdrop
+                            // by [MeshSeamFade].
                             if (videoFade && playerBounds.width > 0 && playerBounds.height > 0) {
-                                val aspect = videoAspectState.value.coerceIn(1f, 2.4f)
-                                val height = (playerBounds.width / aspect)
-                                    .coerceAtMost(playerBounds.height.toFloat())
-                                val left = -(playerBounds.width - boxWidthPx) / 2f
                                 val full = Rect(
-                                    offset = Offset(left, bannerTopPx.toFloat()),
-                                    size = Size(playerBounds.width.toFloat(), height),
+                                    offset = Offset(-(playerBounds.width - boxWidthPx) / 2f, bannerTopPx.toFloat()),
+                                    size = Size(playerBounds.width.toFloat(), heroHeight.roundToPx().toFloat()),
                                 )
                                 val thumbW = with(density) { thumbWidth.roundToPx().toFloat() }
                                 val thumbH = with(density) { THUMB_SIZE.roundToPx().toFloat() }
@@ -4352,7 +4349,7 @@ fun NowPlayingScreen(
                                 ) {
                                     MusicVideoSurface(
                                         videoId = song.videoId,
-                                        fit = true,
+                                        fit = false,
                                         onRenderedChanged = { videoRendered = it },
                                         modifier = Modifier.fillMaxSize(),
                                     )
@@ -4360,7 +4357,7 @@ fun NowPlayingScreen(
                                         Box(
                                             Modifier
                                                 .fillMaxSize()
-                                                .background(Color.Black.copy(alpha = 0.35f)),
+                                                .background(Color.Black.copy(alpha = 0.15f)),
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             CircularProgressIndicator(

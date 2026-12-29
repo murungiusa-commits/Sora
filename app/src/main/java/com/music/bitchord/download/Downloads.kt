@@ -1492,8 +1492,16 @@ object Downloads {
         val cap = if (AppSettings.lowEndVideoMode.value) 360 else 720
         val video = try {
             withContext(Dispatchers.IO) {
-                InnerTubeXResolver.extractVideo(track.videoId, cap)
-                    ?: StreamResolver.newPipeVideo(track.videoId, cap)
+                var found = runCatching { InnerTubeXResolver.extractVideo(track.videoId, cap) }.getOrNull()
+                if (found == null) {
+                    found = runCatching { InnerTubeXResolver.extractVideo(track.videoId, cap, ageRestricted = true) }.getOrNull()
+                }
+                if (found == null) {
+                    found = runCatching {
+                        InnerTubeXResolver.extractVideo(track.videoId, cap, client = InnerTubeXResolver.VISIONOS_CLIENT)
+                    }.getOrNull()
+                }
+                found ?: StreamResolver.newPipeVideo(track.videoId, cap)
             }
         } catch (e: CancellationException) {
             throw e
