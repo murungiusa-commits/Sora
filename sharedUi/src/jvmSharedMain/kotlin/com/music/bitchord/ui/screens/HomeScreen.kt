@@ -820,9 +820,7 @@ internal fun Shelf(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             leadingCard?.let { card -> item(key = "leading") { card() } }
-            // Music videos are gone from the app — never draw one, whatever
-            // the feed called the shelf.
-            items(shelf.items.filterNot { it.isVideo }) { item ->
+            items(shelf.items) { item ->
                 ShelfCard(
                     item = item,
                     onClick = { onItemClick(item) },

@@ -173,7 +173,6 @@ import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.isUnresolvedSpotify
 import com.music.bitchord.data.model.UiState
-import com.music.bitchord.data.model.withoutVideos
 import com.music.bitchord.data.model.UserPlaylist
 import com.music.bitchord.data.model.EntityType
 import com.music.bitchord.data.model.SearchHistoryEntity
@@ -987,8 +986,7 @@ private fun BitChordApp(
         if (loaded != null) {
             var shelves = loaded.data
             if (hideRecents) shelves = shelves.filterNot { it.title == YtMusicRepository.RECENT_TITLE }
-            // Music videos are gone from the app; strip their shelves unconditionally.
-            UiState.Success(shelves.withoutVideos())
+            UiState.Success(shelves)
         } else {
             homeState
         }

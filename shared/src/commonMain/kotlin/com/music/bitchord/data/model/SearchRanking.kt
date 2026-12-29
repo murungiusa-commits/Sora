@@ -3,10 +3,13 @@ package com.music.bitchord.data.model
 /**
  * Puts first what a search was for.
  *
- * YouTube Music's order is a popularity order, so a cover, a live cut, a sped-up
- * edit or a reaction video can sit above the song that has the query as its
- * exact title. This keeps YouTube's order inside equal scores and only lifts
- * track rows whose title or artist actually match the query:
+ * Popular music apps (Spotify, Apple Music, YouTube Music's own tabs) rank by
+ * relevance, then popularity: the exact title/artist match is the top result,
+ * the original recording comes before covers and edits, and the catalogue song
+ * comes before its video twin. YouTube's promoted card is usually right, but
+ * it is not guaranteed to match the query — so this scores every track row
+ * (including the promoted card) and only keeps that card when it really is the
+ * best answer.
  *
  *  - the row whose title (ignoring feat./official/lyrics tags) is the query;
  *  - the row whose title starts with the query;
@@ -15,7 +18,8 @@ package com.music.bitchord.data.model
  *
  * Catalogued songs (audio) win ties over video uploads, because the video
  * upload of the same song is usually a second result the listener has to pick
- * past. Browse rows (albums, artists, playlists) keep their positions.
+ * past, and covers are often videos. Browse rows (albums, artists, playlists)
+ * keep their positions.
  */
 object SearchRanking {
 
@@ -42,6 +46,16 @@ object SearchRanking {
         return out.toString().trim()
     }
 
+    /** A row's relevance and position in YouTube's original order. */
+    private class ScoredRow(
+        val index: Int,
+        val row: SearchResult,
+        val song: Song?,
+        val score: Int,
+    ) {
+        val isVideo: Boolean get() = song?.isVideo == true
+    }
+
     /** [rows] with the best-matching track rows first, everything else kept in place. */
     fun rank(query: String, rows: List<SearchResult>): List<SearchResult> {
         val wanted = normalize(query)
@@ -53,7 +67,6 @@ object SearchRanking {
             val title = normalize(song.title)
             val artist = normalize(song.artist)
             val combined = "$title $artist"
-            val titleTokens = title.split(' ').filter { it.isNotEmpty() }
             val combinedTokens = combined.split(' ').filter { it.isNotEmpty() }
             val allTokens = tokens.all { token ->
                 combinedTokens.any { it == token || (token.length >= 3 && it.startsWith(token)) }
@@ -82,22 +95,61 @@ object SearchRanking {
             return base + bonus
         }
 
-        val scored = rows.map { row ->
-            row to when (row) {
-                is SearchResult.Track -> score(row.song)
-                is SearchResult.TopTrack -> score(row.song)
-                is SearchResult.Browse -> -1
+        val entries = rows.mapIndexed { index, row ->
+            val song = when (row) {
+                is SearchResult.Track -> row.song
+                is SearchResult.TopTrack -> row.song
+                is SearchResult.Browse -> null
             }
+            ScoredRow(index, row, song, song?.let(::score) ?: 0)
         }
-        val sortedTracks = scored
-            .withIndex()
-            .filter { it.value.first is SearchResult.Track && it.value.second > 0 }
-            .sortedWith(compareByDescending<IndexedValue<Pair<SearchResult, Int>>> { it.value.second }.thenBy { it.index })
-            .map { it.value.first }
-        if (sortedTracks.size <= 1) return rows
+        val trackEntries = entries.filter { it.song != null }
+        if (trackEntries.isEmpty()) return rows
+
+        // Best answer: highest relevance, then catalogue audio over a video on
+        // a tie (the song is what was searched for; the video is its visual
+        // twin or a cover), then YouTube's own order.
+        val best = trackEntries.minWithOrNull(
+            compareByDescending<ScoredRow> { it.score }
+                .thenBy { it.isVideo }
+                .thenBy { it.index },
+        ) ?: return rows
+
+        val currentTop = trackEntries.firstOrNull { it.row is SearchResult.TopTrack }
+        // Keep YouTube's promoted card when it is a strong match; replace it
+        // when it does not match the query at all, or when it is a video and a
+        // catalogue song answers the query just as well. Without a promoted
+        // card, only a strong match earns the Top Result slot.
+        val topEntry = when {
+            currentTop == null -> best.takeIf { it.score >= 80 }
+            best.score > currentTop.score -> best.takeIf { it.score > 0 }
+            best.score == currentTop.score && currentTop.isVideo && !best.isVideo -> best
+            else -> currentTop
+        } ?: return rows
+
+        // Every track that is not the Top Result, in relevance order.
+        val sortedTracks = trackEntries
+            .filter { it !== topEntry }
+            .sortedWith(
+                compareByDescending<ScoredRow> { it.score }
+                    .thenBy { it.isVideo }
+                    .thenBy { it.index },
+            )
+            .map { row ->
+                val song = row.song ?: return@map row.row
+                when (row.row) {
+                    is SearchResult.TopTrack -> SearchResult.Track(song)
+                    else -> row.row
+                }
+            }
+
         var next = 0
-        return scored.map { (row, score) ->
-            if (row is SearchResult.Track && score > 0) sortedTracks[next++] else row
+        return entries.map { entry ->
+            when {
+                entry === topEntry -> SearchResult.TopTrack(entry.song ?: return@map entry.row)
+                entry.row is SearchResult.Browse -> entry.row
+                else -> sortedTracks[next++]
+            }
         }
     }
 }

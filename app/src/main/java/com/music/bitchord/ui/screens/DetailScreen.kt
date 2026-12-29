@@ -161,7 +161,6 @@ import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.model.durationMillis
 import com.music.bitchord.data.model.playingRowMatcher
-import com.music.bitchord.data.model.withoutVideos
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.DownloadedBadge
 import com.music.bitchord.ui.components.VideoBadge
@@ -860,9 +859,8 @@ fun DetailScreen(
                 }
             }
 
-            // Albums / Singles & EPs carousels (artist pages). Music-video
-            // shelves are gone from the app entirely.
-            items(page.sections.withoutVideos()) { shelf ->
+            // Albums / Singles & EPs carousels (artist pages).
+            items(page.sections) { shelf ->
                 val canShowAll = shelf.items.size > ARTIST_ROW_MAX_ITEMS
                 val displayItems = remember(shelf.items) {
                     if (canShowAll) shelf.items.take(ARTIST_ROW_MAX_ITEMS) else shelf.items
@@ -2533,7 +2531,7 @@ private fun ArtistShelfGridPage(
                 .padding(horizontal = PAGE_GUTTER),
         ) {
             items(
-                shelf.items.filterNot { it.isVideo },
+                shelf.items,
                 key = { it.browseId ?: it.videoId ?: it.title },
             ) { item ->
                 SectionCard(

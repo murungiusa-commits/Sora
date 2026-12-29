@@ -139,7 +139,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.2.128"
+          TAG="v1.2.129"
           APK=$(ls app/build/outputs/apk/prod/release/*armeabi-v7a*.apk | head -1)
           cp "$APK" "$RUNNER_TEMP/sora-armv7-$TAG.apk"
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
@@ -149,7 +149,7 @@ jobs:
               --repo "${{ github.repository }}" \
               --target "${{ github.sha }}" \
               --title "Sora $TAG (armeabi-v7a)" \
-              --notes "What's new in v1.2.128: improved crash capture — crashes are now saved to internal and external storage with full device/version info, kept as history, fsynced, and shown in-app on next launch with a copyable trace; the crash shield is re-armed after startup; plus all previous features."
+              --notes "What's new in v1.2.129: fixed the crash when playing music videos (Ktor updated to 3.6.2 to match InnerTubeX, which fixes the missing TypeInfo/sha256 errors on Android 10 and armv7); search now ranks the exact song and artist first, shows the real Top Result, and splits Songs and Videos with VIDEO badges; home screen and recently played now show music videos with their VIDEO tag; downloaded videos play locally; crash capture improvements from 1.2.128; plus all previous features."
           fi
 
       # Tests run after the APK is built and uploaded, so a known failing test
