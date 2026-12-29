@@ -3763,7 +3763,7 @@ fun NowPlayingScreen(
                             if (videoFade && playerBounds.width > 0 && playerBounds.height > 0) {
                                 val full = Rect(
                                     offset = Offset(-(playerBounds.width - boxWidthPx) / 2f, bannerTopPx.toFloat()),
-                                    size = Size(playerBounds.width.toFloat(), heroHeight.roundToPx().toFloat()),
+                                    size = Size(playerBounds.width.toFloat(), with(density) { heroHeight.roundToPx().toFloat() }),
                                 )
                                 val thumbW = with(density) { thumbWidth.roundToPx().toFloat() }
                                 val thumbH = with(density) { THUMB_SIZE.roundToPx().toFloat() }
