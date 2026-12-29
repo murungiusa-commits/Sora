@@ -69,6 +69,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -290,7 +291,7 @@ private val VERSION_PILL_ART_INSET = 12.dp
  * short enough to still be reading as artwork where it ends reads as a picture
  * that was cut off rather than one that ran out.
  */
-private const val HERO_FADE_FRACTION = 0.42f
+private const val HERO_FADE_FRACTION = 0.34f
 /** Kept transparent so the cover remains edge-to-edge, while aiding icon contrast. */
 
 /**
@@ -1077,6 +1078,9 @@ fun NowPlayingScreen(
     // A tap on the video can flip it between borderless fade and a framed card
     // for this song, without changing the saved setting.
     var videoTapBorderless by remember { mutableStateOf<Boolean?>(null) }
+    // A tap on a music video zooms it out of its fade into the framed card,
+    // and a tap on the card zooms it back out to the fade.
+    var videoZoomedOut by remember(song.videoId) { mutableStateOf(false) }
     val borderlessVideo = if (videoTapTogglesBorderless) {
         videoTapBorderless ?: borderlessVideoSetting
     } else {
@@ -1084,6 +1088,7 @@ fun NowPlayingScreen(
     }
     LaunchedEffect(song.videoId, borderlessVideoSetting, videoTapTogglesBorderless) {
         videoTapBorderless = null
+        videoZoomedOut = false
     }
     val lowEndVideoMode by PlayerSettings.lowEndVideoMode.collectAsStateWithLifecycle()
     val sessionCanvas = rememberCanvasArtwork(song)?.takeUnless { videoMode }
@@ -1148,8 +1153,6 @@ fun NowPlayingScreen(
             inPlaceFullscreen = false
             return@LaunchedEffect
         }
-        // Full-screen video takeover: fill the screen like artwork.
-        if (fullScreenVideo && !sideways) inPlaceFullscreen = true
     }
     val videoFullscreen = videoMode && if (fullscreenInPlace) inPlaceFullscreen else (sideways || inPlaceFullscreen)
     val enterFullscreen = {
@@ -1706,8 +1709,8 @@ fun NowPlayingScreen(
     // fill with no letterbox or black line. Fade: the picture sits zoomed out
     // at the top at its own shape and its bottom edge dissolves into the
     // artwork backdrop, like the full-bleed cover art does below.
-    val videoFullBleed = videoMode && borderlessVideo && playerFillsWindow(windowWidth)
-    val videoFade = videoMode && !borderlessVideo && !squareVideo && playerFillsWindow(windowWidth)
+    val videoFullBleed = videoMode && borderlessVideo && playerFillsWindow(windowWidth) && !videoZoomedOut
+    val videoFade = videoMode && !borderlessVideo && !squareVideo && playerFillsWindow(windowWidth) && !videoZoomedOut
     val heroMode = videoFullBleed || videoFade || (!videoMode && (
         spotifyCanvasOnPhone ||
             (fullBleedArt && playerFillsWindow(windowWidth))
@@ -2649,7 +2652,7 @@ fun NowPlayingScreen(
                                                 modifier = Modifier
                                                     .align(Alignment.TopEnd)
                                                     .padding(8.dp),
-                                                showFullscreen = showVideoFullscreenButton,
+                                                showFullscreen = false,
                                                 showQuality = showVideoQualityButton,
                                             )
                                         }
@@ -2954,6 +2957,9 @@ fun NowPlayingScreen(
                             seamTarget = {
                                 val stillBottom = stillBottomPx()
                                 when {
+                                    videoFade && playerBounds.width > 0 -> with(density) {
+                                        (playerBounds.width / videoAspectState.value.coerceIn(1f, 2.4f)).toDp()
+                                    }
                                     clipPortrait -> clipBottom
                                     stillBottom > 0f -> with(density) { stillBottom.toDp() }
                                     heroMode -> heroHeight
@@ -3707,10 +3713,12 @@ fun NowPlayingScreen(
                             // on the square's slot — the frame the sleeve flies
                             // to and from the mini player, and morphs from into
                             // the 16:9 header thumbnail as the player collapses.
-                            val height = boxWidthPx / videoAspectState.value.coerceIn(1f, 2.4f)
+                            val aspect = videoAspectState.value.coerceIn(1f, 2.4f)
+                            val width = boxWidthPx * 0.88f
+                            val height = width / aspect
                             val video = Rect(
-                                offset = Offset(0f, square.center.y - height / 2f),
-                                size = Size(boxWidthPx.toFloat(), height),
+                                offset = Offset((boxWidthPx - width) / 2f, square.center.y - height / 2f),
+                                size = Size(width, height),
                             )
                             val thumbW = thumbWidth.roundToPx().toFloat()
                             val thumbH = THUMB_SIZE.roundToPx().toFloat()
@@ -3822,7 +3830,7 @@ fun NowPlayingScreen(
                         fun sleeveShown(): Float = bannerShown() * dockT()
                         fun sleeveCorner(): Dp {
                             if ((videoFullBleed || videoFade) && !docking()) return 0.dp
-                            val corner = 8.dp * (1f - sleeveShown())
+                            val corner = (if (videoMode) 16.dp else 8.dp) * (1f - sleeveShown())
                             val t = dockT()
                             return if (dock == null || t >= 1f) corner else lerp(dock.miniArtCorner(), corner, t)
                         }
@@ -4308,19 +4316,19 @@ fun NowPlayingScreen(
                                                     interactionSource = remember { MutableInteractionSource() },
                                                     indication = null,
                                                 ) {
-                                                    videoTapBorderless = !borderlessVideo
+                                                    videoZoomedOut = !videoZoomedOut
                                                 }
                                             } else {
                                                 Modifier
                                             },
                                         )
                                         .then(
-                                            // A full-bleed picture fades with its own
+                                            // A full-bleed or faded picture fades with its own
                                             // seam overlay; a DstIn layer here cannot
                                             // cut through a TextureView and only makes
                                             // the compositor copy the whole video into
                                             // an offscreen buffer every frame.
-                                            if (videoFullBleed && videoRendered) {
+                                            if ((videoFullBleed || videoFade) && videoRendered) {
                                                 Modifier
                                             } else {
                                                 Modifier.artworkBottomFade(::sleeveShown, ::stillFadeFraction)
@@ -4333,6 +4341,20 @@ fun NowPlayingScreen(
                                         onRenderedChanged = { videoRendered = it },
                                         modifier = Modifier.fillMaxSize(),
                                     )
+                                    if (!videoRendered) {
+                                        Box(
+                                            Modifier
+                                                .fillMaxSize()
+                                                .background(Color.Black.copy(alpha = 0.35f)),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            CircularProgressIndicator(
+                                                color = Color.White,
+                                                strokeWidth = 3.dp,
+                                                modifier = Modifier.size(36.dp),
+                                            )
+                                        }
+                                    }
                                     VideoCornerControls(
                                         fullscreen = false,
                                         onToggleFullscreen = enterFullscreen,
@@ -4340,7 +4362,7 @@ fun NowPlayingScreen(
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
                                             .padding(8.dp),
-                                        showFullscreen = showVideoFullscreenButton,
+                                        showFullscreen = false,
                                         showQuality = showVideoQualityButton,
                                     )
                                     // Compose's DstIn fade cannot cut through a
@@ -4350,7 +4372,7 @@ fun NowPlayingScreen(
                                     // still fades into the backdrop's fallback
                                     // colour, so no hard or black line shows while
                                     // the mesh is loading.
-                                    if (videoFullBleed && videoSeamMesh != null) {
+                                    if ((videoFullBleed || videoFade) && videoSeamMesh != null) {
                                         val seamFraction = if (playerBounds.height > 0) {
                                             (with(density) { heroHeight.toPx() } / playerBounds.height)
                                                 .coerceIn(0f, 1f)

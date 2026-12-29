@@ -874,7 +874,7 @@ object Downloads {
                         downloadFormat = downloadFormat,
                         localDateAddedSeconds = dateAddedSeconds,
                         localDateModifiedSeconds = dateModifiedSeconds,
-                        isVideo = meta.isVideo,
+                        isVideo = meta.isVideo || looksLikeVideo(meta.uri, downloadFormat),
                     )
                 )
             } else {
@@ -1043,12 +1043,17 @@ object Downloads {
                     downloadFormat = meta.downloadFormat ?: legacyYoutubeDownloadBadge(context, uri),
                     localDateAddedSeconds = dateAddedSeconds,
                     localDateModifiedSeconds = dateModifiedSeconds,
-                    isVideo = meta.isVideo,
+                    isVideo = meta.isVideo || looksLikeVideo(meta.uri, meta.downloadFormat),
                 )
             }
         }
 
     private fun String.toUri(): Uri = Uri.parse(this)
+
+    /** A saved file that is a music video: an MP4 download, or a record marked as video. */
+    private fun looksLikeVideo(uri: String, format: String?): Boolean =
+        format?.startsWith("MP4", ignoreCase = true) == true ||
+            uri.substringBefore('?').endsWith(".mp4", ignoreCase = true)
 
     // ---- Driven by DownloadService -----------------------------------------
 
@@ -1826,7 +1831,10 @@ object Downloads {
             val name = DownloadStore.fileNameFor(song, extension)
             val already = DownloadStore.existing(context, name)
             if (already != null) {
-                remember(song, song, already, meta?.downloadFormat, meta?.thumbnailUrl)
+                remember(
+                    song, song, already, meta?.downloadFormat, meta?.thumbnailUrl,
+                    isVideo = meta?.isVideo == true || looksLikeVideo(already.toString(), meta?.downloadFormat),
+                )
                 deleteLegacyCopy(context, uri)
                 continue
             }
@@ -1838,7 +1846,10 @@ object Downloads {
                     pending.openStream().use { output -> input.copyTo(output) }
                 } ?: error("Could not read $uriString")
                 val newUri = pending.commit()
-                remember(song, song, newUri, meta?.downloadFormat, meta?.thumbnailUrl)
+                remember(
+                    song, song, newUri, meta?.downloadFormat, meta?.thumbnailUrl,
+                    isVideo = meta?.isVideo == true || looksLikeVideo(newUri.toString(), meta?.downloadFormat),
+                )
                 Log.d(TAG, "moved download $id into ${DownloadStore.FOLDER}/$name")
                 true
             }.getOrElse { cause ->

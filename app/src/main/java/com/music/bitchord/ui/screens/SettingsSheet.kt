@@ -1499,68 +1499,6 @@ fun SettingsScreen(
                     )
                 }
             }
-            // Full-screen video takeover: fills the player screen like artwork.
-            val fullScreenVideoTitle = stringResource(R.string.full_screen_video)
-            row(fullScreenVideoTitle, "video", "artwork", "player") {
-                SettingsRow(
-                    icon = SfIcons.Fullscreen,
-                    title = fullScreenVideoTitle,
-                    subtitle = stringResource(R.string.full_screen_video_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = fullScreenVideo,
-                            onCheckedChange = AppSettings::setFullScreenVideo,
-                        )
-                    },
-                    onClick = { AppSettings.setFullScreenVideo(!fullScreenVideo) },
-                )
-            }
-            if (fullScreenVideo) {
-                val cropTitle = stringResource(R.string.full_screen_video_crop)
-                row(cropTitle, "video", "crop", "letterbox") {
-                    SettingsRow(
-                        icon = SfIcons.Fullscreen,
-                        title = cropTitle,
-                        subtitle = stringResource(R.string.full_screen_video_letterbox),
-                        trailing = {
-                            IosSwitch(
-                                checked = fullScreenVideoCrop,
-                                onCheckedChange = AppSettings::setFullScreenVideoCrop,
-                            )
-                        },
-                        onClick = { AppSettings.setFullScreenVideoCrop(!fullScreenVideoCrop) },
-                    )
-                }
-                val heavyTitle = stringResource(R.string.full_screen_video_heavy_features)
-                row(heavyTitle, "video", "lyrics", "canvas", "blur") {
-                    SettingsRow(
-                        icon = SfIcons.Fullscreen,
-                        title = heavyTitle,
-                        subtitle = stringResource(R.string.full_screen_video_heavy_features_subtitle),
-                        trailing = {
-                            IosSwitch(
-                                checked = fullScreenVideoHeavyFeatures,
-                                onCheckedChange = AppSettings::setFullScreenVideoHeavyFeatures,
-                            )
-                        },
-                        onClick = { AppSettings.setFullScreenVideoHeavyFeatures(!fullScreenVideoHeavyFeatures) },
-                    )
-                }
-                val autoHideTitle = stringResource(R.string.full_screen_video_controls_auto_hide)
-                row(autoHideTitle, "video", "controls") {
-                    SettingsRow(
-                        icon = SfIcons.Fullscreen,
-                        title = autoHideTitle,
-                        trailing = {
-                            IosSwitch(
-                                checked = fullScreenVideoControlsAutoHide,
-                                onCheckedChange = AppSettings::setFullScreenVideoControlsAutoHide,
-                            )
-                        },
-                        onClick = { AppSettings.setFullScreenVideoControlsAutoHide(!fullScreenVideoControlsAutoHide) },
-                    )
-                }
-            }
             val showMusicVideoTitle = stringResource(R.string.show_music_video_picture)
             row(showMusicVideoTitle, "video", "music", "picture") {
                 SettingsRow(
@@ -1574,21 +1512,6 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setShowMusicVideoPicture(!showMusicVideoPicture) },
-                )
-            }
-            val videoFullscreenButtonTitle = stringResource(R.string.video_fullscreen_button)
-            row(videoFullscreenButtonTitle, "video", "button", "full", "screen") {
-                SettingsRow(
-                    icon = SfIcons.Fullscreen,
-                    title = videoFullscreenButtonTitle,
-                    subtitle = stringResource(R.string.video_fullscreen_button_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = showVideoFullscreenButton,
-                            onCheckedChange = AppSettings::setShowVideoFullscreenButton,
-                        )
-                    },
-                    onClick = { AppSettings.setShowVideoFullscreenButton(!showVideoFullscreenButton) },
                 )
             }
             val borderlessVideoTitle = stringResource(R.string.borderless_video)

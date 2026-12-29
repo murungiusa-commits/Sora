@@ -91,8 +91,15 @@ object SearchRanking {
             // title match stays where YouTube put it so a video the listener
             // asked for is not pushed below its audio upload.
             if (!song.isVideo && base < 100) bonus += 4
+            // Video uploads are demoted so random videos do not jump above the
+            // song the listener searched for. A weak partial match on a video
+            // is dropped altogether.
+            if (song.isVideo) {
+                if (!allTokens) return 0
+                bonus -= 8
+            }
             bonus -= (title.length - wanted.length).coerceAtLeast(0).coerceAtMost(8) / 4
-            return base + bonus
+            return (base + bonus).coerceAtLeast(0)
         }
 
         val entries = rows.mapIndexed { index, row ->
@@ -103,7 +110,11 @@ object SearchRanking {
             }
             ScoredRow(index, row, song, song?.let(::score) ?: 0)
         }
-        val trackEntries = entries.filter { it.song != null }
+        // When a strong audio match exists, unmatched videos are dropped so
+        // random video uploads cannot show up in the results.
+        val hasStrongAudio = entries.any { it.song != null && !it.isVideo && it.score >= 80 }
+        val filtered = if (hasStrongAudio) entries.filterNot { it.isVideo && it.score == 0 } else entries
+        val trackEntries = filtered.filter { it.song != null }
         if (trackEntries.isEmpty()) return rows
 
         // Best answer: highest relevance, then catalogue audio over a video on
@@ -144,7 +155,7 @@ object SearchRanking {
             }
 
         var next = 0
-        return entries.map { entry ->
+        return filtered.map { entry ->
             when {
                 entry === topEntry -> SearchResult.TopTrack(entry.song ?: return@map entry.row)
                 entry.row is SearchResult.Browse -> entry.row
