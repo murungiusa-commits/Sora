@@ -22,6 +22,9 @@ import com.music.bitchord.data.sources.SourceStream
 import com.music.bitchord.data.sources.StreamFormat
 import com.music.bitchord.data.sources.TrackMatcher
 import com.music.bitchord.playback.AudioCache
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -1509,10 +1512,42 @@ object Downloads {
         } catch (e: Exception) {
             Log.w(TAG, "video download: no picture for ${track.videoId}: ${e.message}")
             null
-        } ?: return null
+        }
+        // New source: Cobalt, when InnerTubeX and NewPipe both came up empty.
+        if (video == null) {
+            val cobaltUrl = cobaltVideoUrl(track.videoId)
+            if (cobaltUrl != null) {
+                return Route(
+                    extension = "mp4",
+                    mimeType = "video/mp4",
+                    describe = "Cobalt video",
+                    downloadFormat = "MP4 \u00b7 Cobalt",
+                    taggable = false,
+                    video = true,
+                    write = { sink, onProgress ->
+                        Downloader.fetchDirect(cobaltUrl, emptyMap(), sink, onProgress)
+                    },
+                )
+            }
+            return null
+        }
         if (video.aspect < 1.2f) return null
         if (!video.mimeType.contains("mp4", ignoreCase = true)) {
-            Log.d(TAG, "video download: ${track.videoId} only offers ${video.mimeType}; falling back to audio")
+            Log.d(TAG, "video download: ${track.videoId} only offers ${video.mimeType}; trying Cobalt")
+            val cobaltUrl = cobaltVideoUrl(track.videoId)
+            if (cobaltUrl != null) {
+                return Route(
+                    extension = "mp4",
+                    mimeType = "video/mp4",
+                    describe = "Cobalt video",
+                    downloadFormat = "MP4 \u00b7 Cobalt",
+                    taggable = false,
+                    video = true,
+                    write = { sink, onProgress ->
+                        Downloader.fetchDirect(cobaltUrl, emptyMap(), sink, onProgress)
+                    },
+                )
+            }
             return null
         }
         val audio = try {
@@ -1521,9 +1556,39 @@ object Downloads {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "video download: no audio for ${track.videoId}: ${e.message}")
+            val cobaltUrl = cobaltVideoUrl(track.videoId)
+            if (cobaltUrl != null) {
+                return Route(
+                    extension = "mp4",
+                    mimeType = "video/mp4",
+                    describe = "Cobalt video",
+                    downloadFormat = "MP4 \u00b7 Cobalt",
+                    taggable = false,
+                    video = true,
+                    write = { sink, onProgress ->
+                        Downloader.fetchDirect(cobaltUrl, emptyMap(), sink, onProgress)
+                    },
+                )
+            }
             return null
         }
-        if (audio.downloadExtension != "m4a") return null
+        if (audio.downloadExtension != "m4a") {
+            val cobaltUrl = cobaltVideoUrl(track.videoId)
+            if (cobaltUrl != null) {
+                return Route(
+                    extension = "mp4",
+                    mimeType = "video/mp4",
+                    describe = "Cobalt video",
+                    downloadFormat = "MP4 \u00b7 Cobalt",
+                    taggable = false,
+                    video = true,
+                    write = { sink, onProgress ->
+                        Downloader.fetchDirect(cobaltUrl, emptyMap(), sink, onProgress)
+                    },
+                )
+            }
+            return null
+        }
         val audioStream = StreamResolver.Stream(audio.url, audio.kbps, audio.mimeType)
         return Route(
             extension = "mp4",
@@ -1568,6 +1633,35 @@ object Downloads {
                 }
             },
         )
+    }
+
+    /**
+     * A muxed MP4 URL from Cobalt, used as a last-resort video source when
+     * InnerTubeX and NewPipe both found nothing. Returns null on any failure.
+     */
+    private suspend fun cobaltVideoUrl(videoId: String): String? = withContext(Dispatchers.IO) {
+        try {
+            val body = "{\"url\":\"https://www.youtube.com/watch?v=$videoId\",\"downloadMode\":\"auto\",\"videoQuality\":\"720\"}"
+            val request = Request.Builder()
+                .url("https://api.cobalt.tools/")
+                .header("Accept", "application/json")
+                .header("Content-Type", "application/json")
+                .post(body.toRequestBody("application/json".toMediaType()))
+                .build()
+            com.music.bitchord.data.Http.client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext null
+                val text = response.body?.string() ?: return@withContext null
+                val obj = org.json.JSONObject(text)
+                val status = obj.optString("status")
+                if (status == "error") return@withContext null
+                val url = obj.optString("url").takeIf { it.isNotBlank() }
+                    ?: obj.optString("redirect").takeIf { it.isNotBlank() }
+                url
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "cobalt: ${e.message}")
+            null
+        }
     }
 
     /**

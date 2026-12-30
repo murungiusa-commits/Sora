@@ -121,8 +121,13 @@ object LyricsRepository {
         // Settled before anyone is asked for words, so every source that can
         // name the recording does. What the caller knows beats what we worked
         // out last time, and both beat asking again.
-        val known = isrc?.takeIf { it.isNotBlank() } ?: isrcs[videoId]
-        val hit = if (known == null) {
+        // For a YouTube video, skip recording identification: it matches by
+        // title/artist/duration and can land on the wrong recording that
+        // merely shares a name, which would then feed the wrong lyrics.
+        val isYouTubeVideo = videoId.length == 11 &&
+            videoId.all { it.isLetterOrDigit() || it == '-' || it == '_' }
+        val known = if (isYouTubeVideo) isrc?.takeIf { it.isNotBlank() } else (isrc?.takeIf { it.isNotBlank() } ?: isrcs[videoId])
+        val hit = if (known == null && !isYouTubeVideo) {
             identify(videoId, searchTitle, searchArtist, durationMs, album, sequence)
         } else {
             null

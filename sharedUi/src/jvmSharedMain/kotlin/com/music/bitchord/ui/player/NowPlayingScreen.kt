@@ -3762,7 +3762,7 @@ fun NowPlayingScreen(
                             // by [MeshSeamFade].
                             if (videoFade && playerBounds.width > 0 && playerBounds.height > 0) {
                                 val full = Rect(
-                                    offset = Offset(-(playerBounds.width - boxWidthPx) / 2f, bannerTopPx.toFloat()),
+                                    offset = Offset(-(playerBounds.width - boxWidthPx) / 2f, 0f),
                                     size = Size(playerBounds.width.toFloat(), with(density) { heroHeight.roundToPx().toFloat() }),
                                 )
                                 val thumbW = with(density) { thumbWidth.roundToPx().toFloat() }
@@ -4382,7 +4382,7 @@ fun NowPlayingScreen(
                                     // still fades into the backdrop's fallback
                                     // colour, so no hard or black line shows while
                                     // the mesh is loading.
-                                    if ((videoFullBleed || videoFade) && videoSeamMesh != null) {
+                                    if (videoFullBleed || videoFade) {
                                         val seamFraction = if (playerBounds.height > 0) {
                                             (with(density) { heroHeight.toPx() } / playerBounds.height)
                                                 .coerceIn(0f, 1f)
