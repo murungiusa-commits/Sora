@@ -1545,7 +1545,7 @@ object Downloads {
      */
     private suspend fun videoRoute(context: Context, track: Song): Route? {
         val cap = if (AppSettings.lowEndVideoMode.value) 360 else 720
-        val video = try {
+        val extractedVideo = try {
             withContext(Dispatchers.IO) {
                 var found = runCatching { InnerTubeXResolver.extractVideo(track.videoId, cap) }.getOrNull()
                 if (found == null) {
@@ -1566,7 +1566,7 @@ object Downloads {
         }
         // Public mirror sources (Invidious, Piped) when YouTube's clients and
         // NewPipe came up empty or offered no MP4.
-        var resolvedVideo = video
+        var resolvedVideo = extractedVideo
         if (resolvedVideo == null || !resolvedVideo.mimeType.contains("mp4", ignoreCase = true)) {
             val mirror = try {
                 FallbackVideo.find(track.videoId, cap)
