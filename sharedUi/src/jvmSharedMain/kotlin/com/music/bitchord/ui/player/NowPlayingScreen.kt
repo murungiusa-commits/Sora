@@ -3032,6 +3032,13 @@ fun NowPlayingScreen(
                         val portrait = !fullscreen && slotAspect > 0f && slotAspect < 1f
                         val bottom = if (portrait) canvasBottom(slotAspect) else 0.dp
 
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .then(if (fullscreen || portrait) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(heroHeight))
+                                .then(canvasTapToggle)
+                                .hazeSource(playerHaze),
+                        ) {
                         CanvasArtworkPlayer(
                             canvas = clip,
                             isPlaying = isPlaying,
@@ -3157,15 +3164,9 @@ fun NowPlayingScreen(
                             },
                             bottomFadeEndPx = if (portrait) with(density) { bottom.toPx() }
                                 else null,
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .then(
-                                    if (fullscreen || portrait) Modifier.fillMaxSize()
-                                    else Modifier.fillMaxWidth().height(heroHeight),
-                                )
-                                .then(canvasTapToggle)
-                                .hazeSource(playerHaze),
+                            modifier = Modifier.fillMaxSize(),
                         )
+                        }
                     }
                 }
 
@@ -3762,7 +3763,7 @@ fun NowPlayingScreen(
                             // by [MeshSeamFade].
                             if (videoFade && playerBounds.width > 0 && playerBounds.height > 0) {
                                 val full = Rect(
-                                    offset = Offset(-(playerBounds.width - boxWidthPx) / 2f, 0f),
+                                    offset = Offset(-(playerBounds.width - boxWidthPx) / 2f, bannerTopPx.toFloat()),
                                     size = Size(playerBounds.width.toFloat(), with(density) { heroHeight.roundToPx().toFloat() }),
                                 )
                                 val thumbW = with(density) { thumbWidth.roundToPx().toFloat() }
@@ -4125,6 +4126,7 @@ fun NowPlayingScreen(
                                 WhileShown({ !collapsePastHalf || (gestureArtwork && !collapseDone && pair?.incomingClip != null) }) {
                                     CanvasPresentationHost(canvas.takeUnless { collapsePastHalf }, pair?.incomingClip.takeUnless { incomingFullWindow }) { clip, standby ->
                                         val stillStart = remember(clip.url) { if (standby) null else stillAtMount() }
+                                        Box(modifier = Modifier.fillMaxSize().then(canvasTapToggle)) {
                                         CanvasArtworkPlayer(
                                             canvas = clip,
                                             isPlaying = isPlaying,
@@ -4169,8 +4171,9 @@ fun NowPlayingScreen(
                                             refreshFrameEveryMs = if (
                                                 standby || !canvasOwnsAmbient || tabletArtworkBackdrop || lyricsOpen || queueOpen || dockMoving
                                             ) null else meshRefreshMs,
-                                            modifier = Modifier.fillMaxSize().then(canvasTapToggle),
+                                            modifier = Modifier.fillMaxSize(),
                                         )
+                                        }
                                     }
                                     val incoming = autoMixFrames?.incoming
                                     if (gesturePair == null && incoming != null && pair?.liveOutgoing == true && !pair.liveIncoming) {
@@ -4338,7 +4341,7 @@ fun NowPlayingScreen(
                                             // cut through a TextureView and only makes
                                             // the compositor copy the whole video into
                                             // an offscreen buffer every frame.
-                                            if ((videoFullBleed || videoFade) && videoRendered) {
+                                            if (videoFullBleed || videoFade) {
                                                 Modifier
                                             } else {
                                                 Modifier.artworkBottomFade(::sleeveShown, ::stillFadeFraction)
@@ -4355,7 +4358,7 @@ fun NowPlayingScreen(
                                         Box(
                                             Modifier
                                                 .fillMaxSize()
-                                                .background(Color.Black.copy(alpha = 0.15f)),
+                                                .then(if (heroMode) Modifier else Modifier.background(Color.Black.copy(alpha = 0.15f))),
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             CircularProgressIndicator(

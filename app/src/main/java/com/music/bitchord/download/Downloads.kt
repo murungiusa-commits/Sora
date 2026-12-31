@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import com.music.bitchord.data.DebugLog as Log
 import androidx.core.content.ContextCompat
+import com.music.bitchord.data.innertube.FallbackVideo
 import com.music.bitchord.data.innertube.InnerTubeXResolver
 import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.model.Song
@@ -26,7 +27,9 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -1463,16 +1466,64 @@ object Downloads {
             videoRoute(context, track)?.let { return it }
             error("Couldn't download this video")
         }
-        fromSources(track, quality)?.let { kept ->
-            sourceRoute(context, track, kept)?.let { return it }
-        }
         if (row != null) {
+            fromSources(track, quality)?.let { kept ->
+                sourceRoute(context, track, kept)?.let { return it }
+            }
             val name = SourceRegistry.config(row.first)?.displayName ?: "its source"
             error("Couldn't download this song from $name — check that it's still connected")
         }
-        // MediaStore.Audio refuses audio/webm on affected Android versions.
-        // Keep Opus for app-private downloads, but pin exported downloads to
-        // AAC-in-MP4 for both the initial resolve and any mid-transfer retry.
+        // An ordinary YouTube track: race the configured sources against
+        // YouTube itself. Whichever can start sooner wins, so a slow source
+        // lookup no longer holds the first byte back.
+        return coroutineScope {
+            val winner = CompletableDeferred<Route>()
+            var remaining = 2
+            var lastError: Throwable? = null
+            fun finish(error: Throwable? = null) {
+                if (error != null) lastError = error
+                remaining--
+                if (remaining == 0 && !winner.isCompleted) {
+                    winner.completeExceptionally(lastError ?: error("Couldn't download this song"))
+                }
+            }
+            val sourceJob = launch {
+                try {
+                    val kept = fromSources(track, quality)
+                    val route = kept?.let { sourceRoute(context, track, it) }
+                    if (route != null) winner.complete(route) else finish()
+                } catch (e: CancellationException) {
+                    if (!isActive) throw e
+                    finish()
+                } catch (e: Throwable) {
+                    finish(e)
+                }
+            }
+            val youtubeJob = launch {
+                try {
+                    winner.complete(youtubeRoute(track, quality))
+                } catch (e: CancellationException) {
+                    if (!isActive) throw e
+                    finish(e)
+                } catch (e: Throwable) {
+                    finish(e)
+                }
+            }
+            try {
+                winner.await()
+            } finally {
+                sourceJob.cancel()
+                youtubeJob.cancel()
+            }
+        }
+    }
+
+    /**
+     * An ordinary YouTube download route. MediaStore.Audio refuses audio/webm on
+     * affected Android versions, so keep Opus for app-private downloads and pin
+     * exported downloads to AAC-in-MP4.
+     */
+    private suspend fun youtubeRoute(track: Song, quality: DownloadQuality): Route {
         val requireM4a = AppSettings.exportDownloads.value
         val stream = StreamResolver.resolveForDownload(track.videoId, quality.maxKbps, requireM4a)
         return Route(
@@ -1513,81 +1564,48 @@ object Downloads {
             Log.w(TAG, "video download: no picture for ${track.videoId}: ${e.message}")
             null
         }
-        // New source: Cobalt, when InnerTubeX and NewPipe both came up empty.
-        if (video == null) {
-            val cobaltUrl = cobaltVideoUrl(track.videoId)
-            if (cobaltUrl != null) {
-                return Route(
-                    extension = "mp4",
-                    mimeType = "video/mp4",
-                    describe = "Cobalt video",
-                    downloadFormat = "MP4 \u00b7 Cobalt",
-                    taggable = false,
-                    video = true,
-                    write = { sink, onProgress ->
-                        Downloader.fetchDirect(cobaltUrl, emptyMap(), sink, onProgress)
-                    },
+        // Public mirror sources (Invidious, Piped) when YouTube's clients and
+        // NewPipe came up empty or offered no MP4.
+        var resolvedVideo = video
+        if (resolvedVideo == null || !resolvedVideo.mimeType.contains("mp4", ignoreCase = true)) {
+            val mirror = try {
+                FallbackVideo.find(track.videoId, cap)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "video download: mirror lookup failed for ${track.videoId}: ${e.message}")
+                null
+            }
+            if (mirror != null) {
+                if (mirror.muxed) {
+                    Log.d(TAG, "video download: ${track.videoId} from ${mirror.source} (muxed)")
+                    return directVideoRoute(mirror.url, mirror.headers, "MP4 \u00b7 ${mirror.source}")
+                }
+                resolvedVideo = InnerTubeXResolver.VideoStream(
+                    videoId = track.videoId,
+                    url = mirror.url,
+                    width = mirror.width,
+                    height = mirror.height,
+                    mimeType = mirror.mimeType,
+                    headers = mirror.headers,
+                    heights = listOf(mirror.height),
+                    profileId = "MIRROR",
                 )
             }
-            return null
         }
+        val video = resolvedVideo ?: return null
         if (video.aspect < 1.2f) return null
-        if (!video.mimeType.contains("mp4", ignoreCase = true)) {
-            Log.d(TAG, "video download: ${track.videoId} only offers ${video.mimeType}; trying Cobalt")
-            val cobaltUrl = cobaltVideoUrl(track.videoId)
-            if (cobaltUrl != null) {
-                return Route(
-                    extension = "mp4",
-                    mimeType = "video/mp4",
-                    describe = "Cobalt video",
-                    downloadFormat = "MP4 \u00b7 Cobalt",
-                    taggable = false,
-                    video = true,
-                    write = { sink, onProgress ->
-                        Downloader.fetchDirect(cobaltUrl, emptyMap(), sink, onProgress)
-                    },
-                )
-            }
-            return null
-        }
+        if (!video.mimeType.contains("mp4", ignoreCase = true)) return null
         val audio = try {
             withContext(Dispatchers.IO) { StreamResolver.resolveForDownload(track.videoId, 128, requireM4a = true) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "video download: no audio for ${track.videoId}: ${e.message}")
-            val cobaltUrl = cobaltVideoUrl(track.videoId)
-            if (cobaltUrl != null) {
-                return Route(
-                    extension = "mp4",
-                    mimeType = "video/mp4",
-                    describe = "Cobalt video",
-                    downloadFormat = "MP4 \u00b7 Cobalt",
-                    taggable = false,
-                    video = true,
-                    write = { sink, onProgress ->
-                        Downloader.fetchDirect(cobaltUrl, emptyMap(), sink, onProgress)
-                    },
-                )
-            }
-            return null
+            return fallbackMuxedRoute(track, cap)
         }
         if (audio.downloadExtension != "m4a") {
-            val cobaltUrl = cobaltVideoUrl(track.videoId)
-            if (cobaltUrl != null) {
-                return Route(
-                    extension = "mp4",
-                    mimeType = "video/mp4",
-                    describe = "Cobalt video",
-                    downloadFormat = "MP4 \u00b7 Cobalt",
-                    taggable = false,
-                    video = true,
-                    write = { sink, onProgress ->
-                        Downloader.fetchDirect(cobaltUrl, emptyMap(), sink, onProgress)
-                    },
-                )
-            }
-            return null
+            return fallbackMuxedRoute(track, cap)
         }
         val audioStream = StreamResolver.Stream(audio.url, audio.kbps, audio.mimeType)
         return Route(
@@ -1633,6 +1651,42 @@ object Downloads {
                 }
             },
         )
+    }
+
+    /** A Route that streams one already-muxed MP4 URL straight to the file. */
+    private fun directVideoRoute(
+        url: String,
+        headers: Map<String, String>,
+        label: String,
+    ): Route = Route(
+        extension = "mp4",
+        mimeType = "video/mp4",
+        describe = "video ($label)",
+        downloadFormat = label,
+        taggable = false,
+        video = true,
+        write = { sink, onProgress ->
+            Downloader.fetchDirect(url, headers, sink, onProgress)
+        },
+    )
+
+    /**
+     * A muxed MP4 from an Invidious/Piped mirror, or Cobalt, when the video
+     * stream has no usable audio to mux. Null when neither answers.
+     */
+    private suspend fun fallbackMuxedRoute(track: Song, cap: Int): Route? {
+        val mirror = try {
+            FallbackVideo.find(track.videoId, cap, muxedOnly = true)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        if (mirror != null) {
+            return directVideoRoute(mirror.url, mirror.headers, "MP4 \u00b7 ${mirror.source}")
+        }
+        val cobaltUrl = cobaltVideoUrl(track.videoId) ?: return null
+        return directVideoRoute(cobaltUrl, emptyMap(), "MP4 \u00b7 Cobalt")
     }
 
     /**

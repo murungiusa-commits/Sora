@@ -543,27 +543,10 @@ internal fun MeshSeamFade(
      */
     scrimAtSeam: Float = BACKDROP_SCRIM_TOP_ALPHA,
 ) {
-    // Until the artwork's mesh has been read, fade into the same fallback the
-    // backdrop paints, so the video's bottom edge is never left as a hard or
-    // black line while the mesh is still loading.
-    if (mesh == null) {
-        val darken = 1f - scrimAtSeam.coerceIn(0f, 1f)
-        val floor = Color(
-            red = (0x12 * darken) / 255f,
-            green = (0x12 * darken) / 255f,
-            blue = (0x12 * darken) / 255f,
-            alpha = 1f,
-        )
-        Canvas(modifier = modifier) {
-            drawRect(
-                brush = Brush.verticalGradient(
-                    0f to Color.Transparent,
-                    1f to floor,
-                ),
-            )
-        }
-        return
-    }
+    // Until the artwork's mesh has been read, draw nothing: the still artwork
+    // beneath already carries its own fade, and painting a dark gradient here
+    // showed as a black band over the picture while the mesh was loading.
+    if (mesh == null) return
     val faded = remember(mesh, scrimAtSeam) {
         val image = mesh.image
         val w = image.width

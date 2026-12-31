@@ -1397,9 +1397,7 @@ object StreamResolver {
                 )
                 extractor.fetchPage()
                 val all = extractor.videoOnlyStreams.filter {
-                    !it.content.isNullOrBlank() &&
-                        it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP &&
-                        it.height > 0
+                    !it.content.isNullOrBlank() && it.height > 0
                 }
                 val decodable = all.filterNot { it.isAv1 }.ifEmpty { all }
                 val fitting = decodable.filter { it.height <= maxHeight }

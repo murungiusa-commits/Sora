@@ -40,6 +40,7 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.TrackLog
+import com.music.bitchord.data.innertube.FallbackVideo
 import com.music.bitchord.data.innertube.InnerTubeXResolver
 import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.model.Song
@@ -155,6 +156,9 @@ object MusicVideoEngine {
     private var syncJob: Job? = null
     private var releaseJob: Job? = null
 
+    /** Reads the picture for baked-in black bars after the first frames arrive. */
+    private var barJob: Job? = null
+
     /** Resolves the current track's picture before its surface asks for it. */
     private var preloadJob: Job? = null
     private var preloadId: String? = null
@@ -175,7 +179,25 @@ object MusicVideoEngine {
      * Tracks with no picture to show, so a track change back to one doesn't ask
      * again — until the session changes, which can open an age gate.
      */
-    private val noPicture = HashSet<String>()
+    private val noPicture = HashMap<String, Long>()
+
+    /** Marks [id] as having no picture, for [NO_PICTURE_TTL_MS] only so a cached
+     *  track gets another try on a later play. */
+    private fun markNoPicture(id: String) {
+        if (noPicture.size > 64) noPicture.clear()
+        noPicture[id] = System.currentTimeMillis()
+    }
+
+    private fun isNoPicture(id: String): Boolean {
+        val at = noPicture[id] ?: return false
+        if (System.currentTimeMillis() - at > NO_PICTURE_TTL_MS) {
+            noPicture.remove(id)
+            return false
+        }
+        return true
+    }
+
+    private const val NO_PICTURE_TTL_MS = 90_000L
 
     /** Videos the age gate stopped, asked as age-restricted from the start. */
     private val ageGated = HashSet<String>()
@@ -260,6 +282,16 @@ object MusicVideoEngine {
     /** The picture's width over its height. */
     val aspect: StateFlow<Float> = _aspect.asStateFlow()
 
+    private val _cropTop = MutableStateFlow(0f)
+
+    /** Fraction of the picture's height that is a baked-in black bar at the top. */
+    val cropTop: StateFlow<Float> = _cropTop.asStateFlow()
+
+    private val _cropBottom = MutableStateFlow(0f)
+
+    /** Fraction of the picture's height that is a baked-in black bar at the bottom. */
+    val cropBottom: StateFlow<Float> = _cropBottom.asStateFlow()
+
     private val controllerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = refresh()
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -285,6 +317,7 @@ object MusicVideoEngine {
             // Buffering can take long enough for the audio to run ahead. Align
             // the picture once it is actually ready to draw.
             pendingAlign = true
+            scheduleBarDetection()
             sync()
         }
 
@@ -309,7 +342,7 @@ object MusicVideoEngine {
             val id = loadedId ?: return
             if (loadedLocalUri != null) {
                 TrackLog.w(TAG, "video: local playback failed (${error.errorCodeName})", about = id)
-                noPicture += id
+                markNoPicture(id)
                 unload()
                 return
             }
@@ -338,7 +371,7 @@ object MusicVideoEngine {
                 wanted()?.let(::load)
                 return
             }
-            noPicture += id
+            markNoPicture(id)
             unload()
         }
     }
@@ -453,7 +486,7 @@ object MusicVideoEngine {
     private fun wanted(): Song? {
         val song = controller?.currentMediaItem?.toSong() ?: return null
         return song.takeIf {
-            it.isVideo && it.videoId !in noPicture &&
+            it.isVideo && !isNoPicture(it.videoId) &&
                 // A file on the device is already the listener's choice: always
                 // show its picture, even when "Prefer music-only" is on and a
                 // downloaded YouTube video keeps its YouTube id.
@@ -492,7 +525,7 @@ object MusicVideoEngine {
     private fun prefetch(song: Song) {
         if (isLocalVideo(song)) return
         val videoId = song.videoId
-        if (videoId in noPicture) return
+        if (isNoPicture(videoId)) return
         val cap = capFor(videoId)
         if (cachedStream(videoId, cap) != null) return
         if (preloadId == videoId && preloadJob?.isActive == true) return
@@ -501,7 +534,7 @@ object MusicVideoEngine {
         preloadJob = scope.launch {
             try {
                 val stream = resolve(videoId, cap)
-                if (stream != null && stream.aspect >= MIN_VIDEO_ASPECT && videoId !in noPicture) {
+                if (stream != null && stream.aspect >= MIN_VIDEO_ASPECT && !isNoPicture(videoId)) {
                     streams[videoId] = Triple(stream, cap, System.currentTimeMillis())
                 }
             } catch (e: CancellationException) {
@@ -518,7 +551,7 @@ object MusicVideoEngine {
         val index = ctrl.currentMediaItemIndex
         if (index < 0 || index + 1 >= ctrl.mediaItemCount) return
         val next = runCatching { ctrl.getMediaItemAt(index + 1).toSong() }.getOrNull() ?: return
-        if (!next.isVideo || isLocalVideo(next) || next.videoId in noPicture) return
+        if (!next.isVideo || isLocalVideo(next) || isNoPicture(next.videoId)) return
         if (!MusicOnlyPlayback.showsPicture(next.videoId)) return
         val videoId = next.videoId
         val cap = capFor(videoId)
@@ -591,7 +624,9 @@ object MusicVideoEngine {
             // NewPipe asks with clients of its own; a video with no picture at
             // all (NO_MUSIC_VIDEO), or one NewPipe's link was already refused
             // for, keeps InnerTubeX's answer.
-            if (e.reason !in NEWPIPE_REASONS || StreamResolver.NEWPIPE_VIDEO_PROFILE in refusedHere) throw e
+            if (e.reason !in NEWPIPE_REASONS || StreamResolver.NEWPIPE_VIDEO_PROFILE in refusedHere) {
+                return mirrorVideo(videoId, cap) ?: throw e
+            }
             TrackLog.w(TAG, "video: InnerTubeX found no picture (${e.reason}); asking NewPipe", about = videoId)
             val fallback = try {
                 StreamResolver.newPipeVideo(videoId, cap)
@@ -601,8 +636,36 @@ object MusicVideoEngine {
                 TrackLog.w(TAG, "video: NewPipe found none either: ${n.javaClass.simpleName}: ${n.message}", about = videoId)
                 null
             }
-            fallback ?: throw e
+            fallback ?: mirrorVideo(videoId, cap) ?: throw e
         }
+    }
+
+    /**
+     * The picture from a public mirror API (Invidious or Piped) when YouTube's
+     * own clients and NewPipe found none. Muxed streams work too: the player
+     * disables the audio track, so only the picture is used.
+     */
+    private suspend fun mirrorVideo(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
+        val mirror = try {
+            FallbackVideo.find(videoId, cap)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            TrackLog.w(TAG, "video: mirror lookup failed: ${e.message}", about = videoId)
+            null
+        } ?: return null
+        if (mirror.aspect < MIN_VIDEO_ASPECT) return null
+        TrackLog.w(TAG, "video: ${mirror.source} found the picture", about = videoId)
+        return InnerTubeXResolver.VideoStream(
+            videoId = videoId,
+            url = mirror.url,
+            width = mirror.width,
+            height = mirror.height,
+            mimeType = mirror.mimeType,
+            headers = mirror.headers,
+            heights = listOf(mirror.height),
+            profileId = MIRROR_PROFILE,
+        )
     }
 
     /**
@@ -747,7 +810,6 @@ object MusicVideoEngine {
                 // Settled until something changes it: the age gate by a sign-in
                 // (which clears [noPicture]), the rest not at all. A network
                 // failure is asked again on the next surface or track change.
-                if (e.reason != StreamResolveException.Reason.NETWORK) noPicture += videoId
                 return@launch
             } catch (e: Exception) {
                 // Not remembered as pictureless: the next surface or track
@@ -759,7 +821,7 @@ object MusicVideoEngine {
             if (loadedId != videoId) return@launch
             // A catalogue track's "video" is its cover held still; nothing to show.
             if (stream == null || stream.aspect < MIN_VIDEO_ASPECT) {
-                noPicture += videoId
+                markNoPicture(videoId)
                 loadedId = null
                 return@launch
             }
@@ -781,6 +843,81 @@ object MusicVideoEngine {
         }
     }
 
+    /**
+     * Looks at the first drawn frames for baked-in black bars (a 4:3 upload
+     * letterboxed inside a wider frame, for example) so the UI can crop them
+     * away instead of showing black lines.
+     */
+    private fun scheduleBarDetection() {
+        val view = top() ?: return
+        val id = loadedId ?: return
+        barJob?.cancel()
+        barJob = scope.launch {
+            delay(350)
+            if (loadedId != id || top() !== view) return@launch
+            detectBars(view)?.let { (top, bottom) ->
+                if (loadedId == id) {
+                    _cropTop.value = top
+                    _cropBottom.value = bottom
+                }
+            }
+            // Dark intros can fool the first look; check once more a moment later.
+            delay(1_100)
+            if (loadedId != id || top() !== view) return@launch
+            val again = detectBars(view) ?: return@launch
+            if (loadedId == id && (again.first > 0f || again.second > 0f)) {
+                _cropTop.value = again.first
+                _cropBottom.value = again.second
+            }
+        }
+    }
+
+    /** Top/bottom black-bar fractions from a small copy of the frame, or null. */
+    private fun detectBars(view: TextureView): Pair<Float, Float>? {
+        val w = 48
+        val h = 48
+        val bitmap = try {
+            view.getBitmap(w, h)
+        } catch (e: Throwable) {
+            null
+        } ?: return null
+        try {
+            val pixels = IntArray(w * h)
+            bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+            fun rowIsBlack(y: Int): Boolean {
+                var bright = 0
+                for (x in 0 until w) {
+                    val p = pixels[y * w + x]
+                    val r = (p shr 16) and 0xFF
+                    val g = (p shr 8) and 0xFF
+                    val b = p and 0xFF
+                    if (maxOf(r, g, b) > 32) bright++
+                }
+                return bright <= 1
+            }
+            val maxRows = (h * 0.24f).toInt().coerceAtLeast(1)
+            var top = 0
+            while (top < maxRows && rowIsBlack(top)) top++
+            var bottom = 0
+            while (bottom < maxRows && rowIsBlack(h - 1 - bottom)) bottom++
+            if (top + bottom == 0) return 0f to 0f
+            var sum = 0L
+            var count = 0
+            for (y in top until h - bottom) {
+                for (x in 0 until w) {
+                    val p = pixels[y * w + x]
+                    sum += ((p shr 16) and 0xFF) + ((p shr 8) and 0xFF) + (p and 0xFF)
+                    count++
+                }
+            }
+            if (count == 0) return null
+            if (sum / (count * 3) < 24) return 0f to 0f
+            return (top.toFloat() / h) to (bottom.toFloat() / h)
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
     private fun cachedStream(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
         val (stream, askedFor, at) = streams[videoId] ?: return null
         if (askedFor != cap || System.currentTimeMillis() - at > STREAM_TTL_MS) {
@@ -799,6 +936,10 @@ object MusicVideoEngine {
         loadedLocalUri = null
         loadedProfile = null
         pendingAlign = false
+        barJob?.cancel()
+        barJob = null
+        _cropTop.value = 0f
+        _cropBottom.value = 0f
         // A new video may have another shape; do not keep the last one's box.
         _aspect.value = 16f / 9f
         _shownVideoId.value = null
@@ -902,6 +1043,9 @@ object MusicVideoEngine {
     /** Narrower than this is a cover held still, not a picture worth showing. */
     private const val MIN_VIDEO_ASPECT = 1.2f
 
+    /** Profile id for a picture from an Invidious or Piped mirror. */
+    private const val MIRROR_PROFILE = "MIRROR"
+
     /** Where Auto opens: 480p keeps decoding light on mid-range and low-end phones. */
     private const val AUTO_HEIGHT = 480
     private const val METERED_HEIGHT = 360
@@ -973,6 +1117,8 @@ internal fun AndroidMusicVideo(
     val shown by MusicVideoEngine.shownVideoId.collectAsStateWithLifecycle()
     val frameOn by MusicVideoEngine.frameOn.collectAsStateWithLifecycle()
     val aspect by MusicVideoEngine.aspect.collectAsStateWithLifecycle()
+    val cropTop by MusicVideoEngine.cropTop.collectAsStateWithLifecycle()
+    val cropBottom by MusicVideoEngine.cropBottom.collectAsStateWithLifecycle()
     val rendered = view != null && frameOn === view && shown == videoId
     val playing by MusicVideoEngine.playing.collectAsStateWithLifecycle()
 
@@ -1022,16 +1168,24 @@ internal fun AndroidMusicVideo(
                 } else {
                     (width / aspect).roundToInt()
                 }
+                // Baked-in black bars are cropped away: lay the visible content
+                // out as if it were the whole picture, then push the bars out of
+                // the bounds.
+                val contentFraction = (1f - cropTop - cropBottom).coerceIn(0.5f, 1f)
+                val effectiveAspect = aspect / contentFraction
                 val boundsAspect = width.toFloat() / height.coerceAtLeast(1)
-                val wider = boundsAspect > aspect
+                val wider = boundsAspect > effectiveAspect
                 val (w, h) = if (wider == fit) {
-                    (height * aspect).roundToInt() to height
+                    (height * effectiveAspect).roundToInt() to height
                 } else {
-                    width to (width / aspect).roundToInt()
+                    width to (width / effectiveAspect).roundToInt()
                 }
-                val placeable = measurable.measure(Constraints.fixed(w.coerceAtLeast(1), h.coerceAtLeast(1)))
+                val fullH = if (contentFraction < 0.999f) (h / contentFraction).roundToInt() else h
+                val barTotal = (cropTop + cropBottom).coerceAtLeast(0.0001f)
+                val topBar = ((fullH - h) * (cropTop / barTotal)).roundToInt()
+                val placeable = measurable.measure(Constraints.fixed(w.coerceAtLeast(1), fullH.coerceAtLeast(1)))
                 layout(width, height) {
-                    placeable.place((width - w) / 2, (height - h) / 2)
+                    placeable.place((width - w) / 2, (height - h) / 2 - topBar)
                 }
             },
         )
