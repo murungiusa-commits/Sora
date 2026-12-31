@@ -57,7 +57,7 @@ internal val LocalGlassExport = compositionLocalOf<LayerBackdrop?> { null }
  * The backdrop blur pipeline requires [android.graphics.RenderEffect] on a
  * [android.graphics.RenderNode], available from Android 12 (API 31).
  */
-fun isGlassSupported(sdkInt: Int = Build.VERSION.SDK_INT): Boolean = sdkInt >= Build.VERSION_CODES.S
+fun isGlassSupported(sdkInt: Int = Build.VERSION.SDK_INT): Boolean = sdkInt >= Build.VERSION_CODES.Q
 
 /** Apple-matched defaults (Echo's GlassEffectConfig()), fixed rather than user sliders. */
 private const val VIBRANCY = 1f
@@ -218,6 +218,11 @@ fun Modifier.liquidGlass(
     /** Drawn over the glass in place of the theme's default tint, when set. */
     surfaceTint: Color? = null,
 ): Modifier {
+    // Android 10 has no RenderEffect, so keep the glass look as a tinted,
+    // rimmed surface instead of the blurred, refracting one.
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        return lightweightLiquidGlass(shape, MaterialTheme.colorScheme.surface)
+    }
     if (!isGlassSupported()) return this
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     if (reduceDynamicBlur) {

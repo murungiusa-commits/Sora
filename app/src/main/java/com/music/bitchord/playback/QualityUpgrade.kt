@@ -358,6 +358,10 @@ object QualityUpgrade {
         playingMime: String?,
         playing: StreamFormat?,
     ): Boolean {
+        // A music video, or a track playing from a local file, is never a
+        // candidate for an audio upgrade: the file is already what the listener
+        // chose, and swapping it would only break playback.
+        if (target.isVideo) return false
         if (!couldStillUpgrade(mediaId, uri)) return false
         // [asked] is set only on the two *verdicts* below, not on adoption.
         // Both are facts about the bytes on disk and the row that queued them,

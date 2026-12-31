@@ -1544,7 +1544,14 @@ object Downloads {
      * still fall back to the audio download rather than fail.
      */
     private suspend fun videoRoute(context: Context, track: Song): Route? {
-        val cap = if (AppSettings.lowEndVideoMode.value) 360 else 720
+        val requested = AppSettings.videoDefaultQuality.value.capHeight
+        val cap = if (requested > 0) {
+            if (AppSettings.lowEndVideoMode.value) minOf(requested, 360) else requested
+        } else if (AppSettings.lowEndVideoMode.value) {
+            360
+        } else {
+            720
+        }
         val extractedVideo = try {
             withContext(Dispatchers.IO) {
                 var found = runCatching { InnerTubeXResolver.extractVideo(track.videoId, cap) }.getOrNull()

@@ -5461,6 +5461,9 @@ class PlaybackService : MediaLibraryService() {
         val downloaded = com.music.bitchord.download.Downloads.savedUri(this, videoId) != null
         if (downloaded) return false
         val target = SourceResolver.targetIn(uri)
+        // Downloaded and local videos must never be upgraded: they are already
+        // the file the listener chose.
+        if (target.isVideo) return false
         val expectedSec = target.durationSec
         if (TrackMatcher.isSevereMismatch(expectedSec, durationSec)) {
             TrackLog.w(
