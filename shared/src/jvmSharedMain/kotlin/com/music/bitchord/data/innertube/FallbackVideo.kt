@@ -3,6 +3,9 @@ package com.music.bitchord.data.innertube
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.TrackLog
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
@@ -49,6 +52,8 @@ object FallbackVideo {
         "invidious.nerdvpn.de",
         "inv.nadeko.net",
         "yewtu.be",
+        "invidious.fdn.fr",
+        "invidious.projectsegfau.lt",
     )
 
     private val PIPED_HOSTS = listOf(
@@ -58,6 +63,8 @@ object FallbackVideo {
         "pipedapi.leptons.xyz",
         "pipedapi.reallyaweso.me",
         "pipedapi.nosebs.ru",
+        "pipedapi.r4fo.com",
+        "pipedapi.moomoo.me",
     )
 
     /**
@@ -68,20 +75,51 @@ object FallbackVideo {
      * Otherwise a muxed stream is preferred and a video-only one is the
      * fallback.
      */
-    suspend fun find(videoId: String, maxHeight: Int, muxedOnly: Boolean = false): Mirror? {
-        for (host in INVIDIOUS_HOSTS) {
-            val text = get("https://$host/api/v1/videos/$videoId") ?: continue
-            val found = runCatching { parseInvidious(host, text, maxHeight, muxedOnly) }.getOrNull() ?: continue
-            TrackLog.d(TAG, "Invidious $host: ${found.width}x${found.height} muxed=${found.muxed}")
-            return found
+    suspend fun find(videoId: String, maxHeight: Int, muxedOnly: Boolean = false): Mirror? =
+        coroutineScope {
+            val deferreds = INVIDIOUS_HOSTS.map { host ->
+                async { runCatching { tryInvidious(host, videoId, maxHeight, muxedOnly) }.getOrNull() }
+            } + PIPED_HOSTS.map { host ->
+                async { runCatching { tryPiped(host, videoId, maxHeight, muxedOnly) }.getOrNull() }
+            }
+            // Return the first mirror that answers, so one slow or dead instance
+            // no longer holds the whole lookup back.
+            while (deferreds.any { it.isActive }) {
+                val result = select<Mirror?> {
+                    deferreds.filter { it.isActive }.forEach { deferred ->
+                        deferred.onAwait { it }
+                    }
+                }
+                if (result != null) {
+                    deferreds.forEach { it.cancel() }
+                    return@coroutineScope result
+                }
+            }
+            null
         }
-        for (host in PIPED_HOSTS) {
-            val text = get("https://$host/streams/$videoId") ?: continue
-            val found = runCatching { parsePiped(host, text, maxHeight, muxedOnly) }.getOrNull() ?: continue
-            TrackLog.d(TAG, "Piped $host: ${found.width}x${found.height} muxed=${found.muxed}")
-            return found
-        }
-        return null
+
+    private suspend fun tryInvidious(
+        host: String,
+        videoId: String,
+        maxHeight: Int,
+        muxedOnly: Boolean,
+    ): Mirror? {
+        val text = get("https://$host/api/v1/videos/$videoId") ?: return null
+        val found = parseInvidious(host, text, maxHeight, muxedOnly) ?: return null
+        TrackLog.d(TAG, "Invidious $host: ${found.width}x${found.height} muxed=${found.muxed}")
+        return found
+    }
+
+    private suspend fun tryPiped(
+        host: String,
+        videoId: String,
+        maxHeight: Int,
+        muxedOnly: Boolean,
+    ): Mirror? {
+        val text = get("https://$host/streams/$videoId") ?: return null
+        val found = parsePiped(host, text, maxHeight, muxedOnly) ?: return null
+        TrackLog.d(TAG, "Piped $host: ${found.width}x${found.height} muxed=${found.muxed}")
+        return found
     }
 
     private suspend fun get(url: String): String? = withContext(Dispatchers.IO) {
