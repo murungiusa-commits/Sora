@@ -52,13 +52,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.input.pointer.awaitPointerEventScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -159,15 +160,7 @@ fun AodScreen(
         modifier = Modifier
             .offset(x = burnX.dp, y = burnY.dp)
             .fillMaxSize()
-            .background(Color.Black)
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        awaitPointerEvent()
-                        touch()
-                    }
-                }
-            },
+            .background(Color.Black),
     ) {
         if (showAlbumArt) {
             song?.thumbnailUrl?.let { url ->
@@ -340,10 +333,10 @@ fun AodScreen(
             ) {
                 IconButton(onClick = { touch(); onPrevious() }, modifier = Modifier.size(52.dp)) {
                     Icon(
-                        painter = painterResource(Res.drawable.ic_player_previous),
+                        imageVector = Icons.Rounded.PlayArrow,
                         contentDescription = "Previous",
                         tint = Color.White.copy(alpha = 0.78f),
-                        modifier = Modifier.size(28.dp),
+                        modifier = Modifier.size(28.dp).graphicsLayer { scaleX = -1f },
                     )
                 }
                 Box(
@@ -366,7 +359,7 @@ fun AodScreen(
                 }
                 IconButton(onClick = { touch(); onNext() }, modifier = Modifier.size(52.dp)) {
                     Icon(
-                        painter = painterResource(Res.drawable.ic_player_next),
+                        imageVector = Icons.Rounded.PlayArrow,
                         contentDescription = "Next",
                         tint = Color.White.copy(alpha = 0.78f),
                         modifier = Modifier.size(28.dp),
@@ -499,5 +492,3 @@ private fun formatMs(ms: Long): String {
     val s = (ms / 1000).toInt()
     return "%d:%02d".format(s / 60, s % 60)
 }
-EOF
-echo done

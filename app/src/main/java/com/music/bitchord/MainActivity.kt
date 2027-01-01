@@ -1251,6 +1251,7 @@ private fun BitChordApp(
     }
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
+    val shuffleEnabled by QueueShuffle.enabled.collectAsStateWithLifecycle()
     var showAod by remember { mutableStateOf(false) }
     var lastTouchMs by remember { mutableStateOf(System.currentTimeMillis()) }
     val aodTimeoutSeconds by AppSettings.aodTimeoutSeconds.collectAsStateWithLifecycle()
@@ -1424,7 +1425,6 @@ private fun BitChordApp(
             }
         }
     }
-    val shuffleEnabled by QueueShuffle.enabled.collectAsStateWithLifecycle()
     // For the version switch's "there is no other version" notice.
     val versionContext = LocalContext.current
     // Tracks whose other cut a switch looked for and didn't find: their menu
