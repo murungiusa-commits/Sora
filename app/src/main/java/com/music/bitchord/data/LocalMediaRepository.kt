@@ -217,6 +217,7 @@ object LocalMediaRepository {
         if (!hasStoragePermission(context)) {
             return@withContext extraLocalMusic?.invoke(context, emptyList()) ?: emptyList()
         }
+        val extra = extraLocalMusic?.invoke(context, emptyList()) ?: emptyList()
 
         val songs = mutableListOf<Song>()
         // This scan runs over every audio file on the device, which includes

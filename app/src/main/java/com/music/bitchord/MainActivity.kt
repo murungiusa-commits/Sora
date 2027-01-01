@@ -494,6 +494,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (com.music.bitchord.BuildConfig.DEBUG) {
+            com.music.bitchord.DebugTestSongs.install(this)
+        }
         handleIncomingIntent(intent)
         enableEdgeToEdge()
         // Before the composition, so a cold launch from a widget's artwork has

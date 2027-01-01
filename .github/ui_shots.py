@@ -411,16 +411,6 @@ for attempt in range(3):
         dump("ui-video-playback.xml")
         shot("aod-player.png")
         dump("ui-aod-player.xml")
-        # Open AOD from the floating button on the player.
-        if tap_text(["Always on display"], scrolls=0, wait=2.0):
-            time.sleep(2)
-            shot("aod-playing.png")
-            dump("ui-aod-playing.xml")
-            if tap_text(["Pause"], scrolls=0, wait=1.5):
-                time.sleep(1.5)
-                shot("aod-paused.png")
-                dump("ui-aod-paused.xml")
-            tap_text(["Exit"], scrolls=0, wait=1.5)
         break
     time.sleep(2)
 
