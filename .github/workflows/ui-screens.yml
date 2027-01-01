@@ -137,9 +137,12 @@ jobs:
               adb shell am broadcast --receiver-include-background -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///storage/emulated/0/Music/$name.mp3 || true
             fi
           done
+          adb shell am broadcast -a android.intent.action.MEDIA_MOUNTED -d file:///storage/emulated/0/ -p com.android.providers.media || true
+          adb shell cmd media_scanner scan-file /storage/emulated/0/Music/SoraTest.mp3 2>/dev/null || true
+          adb shell cmd media_scanner scan-file /storage/emulated/0/Music/SoraNoLyrics.mp3 2>/dev/null || true
+          adb shell cmd media_scanner scan-file /storage/emulated/0/Music/SoraLong.mp3 2>/dev/null || true
           adb shell content call --uri content://media/ --method scan_volume --arg external_primary || true
-          adb shell cmd media_scanner scan-file /storage/emulated/0/Music 2>/dev/null || true
-          sleep 12
+          sleep 20
           # Skip onboarding: mark the welcome pages complete in the app's own
           # preferences so the screenshot script starts on the Home tab.
           cat > /tmp/bitchord_settings.xml <<'XML'
