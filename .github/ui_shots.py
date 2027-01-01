@@ -322,11 +322,16 @@ def capture_aod(filename, out_name, pause=False):
     tap_text(["Play"], scrolls=0, wait=2.0)
     time.sleep(8)
     dismiss_dialogs()
+    dump("ui-after-play.xml")
     # Open the full player from the mini player bar.
     w, h = screen_size()
-    tap(w // 2, h - 230)
-    time.sleep(6)
-    dismiss_dialogs()
+    for my in (h - 180, h - 230, h - 280):
+        tap(w // 2, my)
+        time.sleep(4)
+        dismiss_dialogs()
+        root = dump("ui-after-minitap.xml")
+        if root is not None and find(root, ["Playing from", "This iPhone"]) is not None:
+            break
     # The floating AOD button sits at the top right of the Now Playing screen.
     if not tap_text(["Always on display"], scrolls=0, wait=2.0):
         tap(w - 80, 120)
