@@ -152,7 +152,24 @@ jobs:
           adb shell am start -W -n com.kisetsu.pro.dev/com.music.bitchord.MainActivity || true
           sleep 25
           adb shell dumpsys activity activities | grep -i kisetsu | head -5 || true
+          python3 -m pip install --quiet Pillow || true
           python3 .github/ui_shots.py 2>&1 | tee screens/ui-shots.log || true
+          python3 - <<'PY2'
+from PIL import Image
+import glob, os
+files = sorted(glob.glob("screens/aod-*.png"))
+if files:
+    images = [Image.open(f).convert("RGB") for f in files]
+    width = sum(i.width for i in images)
+    height = max(i.height for i in images)
+    sheet = Image.new("RGB", (width, height), (0, 0, 0))
+    x = 0
+    for image in images:
+        sheet.paste(image, (x, 0))
+        x += image.width
+    sheet.save("screens/aod-overview.png")
+    print("wrote screens/aod-overview.png", width, height)
+PY2
           sleep 5
           kill $LOGCAT_PID 2>/dev/null || true
           wait $LOGCAT_PID 2>/dev/null || true

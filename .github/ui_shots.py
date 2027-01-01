@@ -282,6 +282,11 @@ if tap_text(["Switch account", "Account"], scrolls=0):
             if tap_text(["Borderless video"], scrolls=3, wait=2.0):
                 time.sleep(1.5)
                 shot("03-borderless-toggled.png")
+        # AOD settings section.
+        if type_into_edittext("Always on", clear=True):
+            time.sleep(2)
+            dump("ui-settings-aod.xml")
+            shot("aod-settings.png")
         # Show the local music folder picker row too.
         if type_into_edittext("Local music folder", clear=True):
             time.sleep(2)
@@ -382,6 +387,15 @@ for attempt in range(3):
         dismiss_dialogs()
         shot("12-video-playback.png")
         dump("ui-video-playback.xml")
+        if tap_text(["Always on display"], scrolls=0, wait=2.0):
+            time.sleep(2)
+            shot("aod-playing.png")
+            dump("ui-aod-playing.xml")
+            if tap_text(["Pause"], scrolls=0, wait=1.5):
+                time.sleep(1.5)
+                shot("aod-paused.png")
+                dump("ui-aod-paused.xml")
+            tap_text(["Exit"], scrolls=0, wait=1.5)
         break
     time.sleep(2)
 
