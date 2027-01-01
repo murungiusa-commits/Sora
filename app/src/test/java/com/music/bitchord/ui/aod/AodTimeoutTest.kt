@@ -38,8 +38,21 @@ class AodTimeoutTest {
 
     @Test
     fun anySecondsOrMinutesValue() {
+        assertTrue(AodTimeout.shouldTrigger(6, AodAllowedMode.ANY_TIME, true, false, 6_000))
         assertTrue(AodTimeout.shouldTrigger(30, AodAllowedMode.ANY_TIME, true, false, 30_000))
+        assertTrue(AodTimeout.shouldTrigger(300, AodAllowedMode.ANY_TIME, true, false, 300_000))
         assertTrue(AodTimeout.shouldTrigger(900, AodAllowedMode.ANY_TIME, true, false, 900_000))
+    }
+
+    @Test
+    fun offNeverTriggersAtSixOrFiveMinutes() {
+        assertFalse(AodTimeout.shouldTrigger(0, AodAllowedMode.ANY_TIME, true, false, 6_000_000))
+    }
+
+    @Test
+    fun touchResetsCount() {
+        assertFalse(AodTimeout.shouldTrigger(6, AodAllowedMode.PLAYING_ONLY, true, true, 3_000))
+        assertTrue(AodTimeout.shouldTrigger(6, AodAllowedMode.PLAYING_ONLY, true, true, 6_000))
     }
 
     @Test
