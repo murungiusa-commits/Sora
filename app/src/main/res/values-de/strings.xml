@@ -1747,4 +1747,11 @@
     <string name="all_video_folders">All video folders</string>
     <string name="use_all_video_folders">Use all video folders</string>
     <string name="use_all_video_folders_subtitle">Remove the folder limit and scan videos across the device</string>
+    <string name="offline_mode_notice">Offline mode is on. Showing downloads only.</string>
+    <string name="offline_mode_subtitle">Hide online results and searches; play only downloads</string>
+    <string name="offline_mode_title">Offline mode</string>
+    <string name="paused">Paused</string>
+    <string name="pip_subtitle">Keep watching a video in a small window when you leave the app</string>
+    <string name="pip_title">Picture-in-picture</string>
+    <string name="resume">Resume</string>
 </resources>
