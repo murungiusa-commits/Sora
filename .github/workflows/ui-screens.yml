@@ -133,6 +133,12 @@ jobs:
               adb push /tmp/$name.mp3 /sdcard/Music/$name.mp3 || true
               if [ -f /tmp/$name.lrc ]; then adb push /tmp/$name.lrc /sdcard/Music/$name.lrc || true; fi
               adb shell touch /storage/emulated/0/Music/$name.mp3 /storage/emulated/0/Music/$name.lrc 2>/dev/null || true
+              adb shell content insert --uri content://media/external/audio/media \
+                --bind _data:s:/storage/emulated/0/Music/$name.mp3 \
+                --bind _display_name:s:$name.mp3 \
+                --bind title:s:$name \
+                --bind mime_type:s:audio/mpeg \
+                --bind duration:i:60000 2>/dev/null || true
               adb shell am broadcast --receiver-include-background -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///storage/emulated/0/Music/$name.mp3 || true
             fi
           done
