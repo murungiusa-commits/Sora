@@ -538,6 +538,13 @@ private fun DownloadRow(song: Song, palette: ArtworkPalette, isOffline: Boolean,
             onClick = onDownload,
         )
 
+        is DownloadState.Paused -> ActionRow(
+            icon = SfIcons.Download,
+            label = stringResource(R.string.paused),
+            value = stringResource(R.string.resume),
+            accent = palette.accent,
+        ) { Downloads.resume(context, song.videoId) }
+
         null -> if (file != null) {
             ActionRow(
                 icon = SfIcons.Downloaded,

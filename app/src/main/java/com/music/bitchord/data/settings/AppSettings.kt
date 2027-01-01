@@ -1431,7 +1431,6 @@ object AppSettings {
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
         lyricsOffsetBySong.value = loadLyricsOffsetMap()
-            .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
         showLyricsActions.value = prefs.getBoolean(KEY_SHOW_LYRICS_ACTIONS, true)
         inlineLyricsFontScale.value = prefs.getFloat(KEY_INLINE_LYRICS_FONT_SCALE, 1f)
             .coerceIn(MIN_INLINE_LYRICS_FONT_SCALE, MAX_INLINE_LYRICS_FONT_SCALE)

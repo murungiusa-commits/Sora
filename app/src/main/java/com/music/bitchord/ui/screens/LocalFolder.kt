@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
@@ -1005,6 +1006,7 @@ internal fun LocalFolderSelectionBar(
  */
 @Composable
 private fun RowDownloadButton(song: Song, palette: ArtworkPalette, onDownload: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val active by Downloads.active.collectAsStateWithLifecycle()
     val saved by Downloads.saved.collectAsStateWithLifecycle()
     val state = active[song.videoId]
@@ -1016,6 +1018,7 @@ private fun RowDownloadButton(song: Song, palette: ArtworkPalette, onDownload: (
             .clickable(enabled = !done) {
                 when (state) {
                     is DownloadState.Queued, is DownloadState.Running -> Downloads.cancel(song.videoId)
+                    is DownloadState.Paused -> Downloads.resume(context, song.videoId)
                     else -> onDownload()
                 }
             },
@@ -1045,6 +1048,12 @@ private fun RowDownloadButton(song: Song, palette: ArtworkPalette, onDownload: (
                 Icons.Rounded.ErrorOutline,
                 contentDescription = stringResource(R.string.retry),
                 tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(20.dp),
+            )
+            is DownloadState.Paused -> Icon(
+                Icons.Rounded.PlayArrow,
+                contentDescription = stringResource(R.string.resume),
+                tint = palette.accent,
                 modifier = Modifier.size(20.dp),
             )
             null -> Icon(

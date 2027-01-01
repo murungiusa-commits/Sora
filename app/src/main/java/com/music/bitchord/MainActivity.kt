@@ -476,7 +476,7 @@ class MainActivity : AppCompatActivity() {
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
-            pipCandidate
+            MainActivity.pipCandidate
         ) {
             try { enterPictureInPictureMode() } catch (_: Throwable) { }
         }
@@ -1250,7 +1250,7 @@ private fun BitChordApp(
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
     LaunchedEffect(AppSettings.pipEnabled.value, player.isPlaying, player.song?.videoId) {
-        pipCandidate = AppSettings.pipEnabled.value && player.isPlaying && player.song?.isVideo == true
+        MainActivity.pipCandidate = AppSettings.pipEnabled.value && player.isPlaying && player.song?.isVideo == true
     }
     LaunchedEffect(player.song) {
         if (player.song != null) miniPlayerDismissed = false
