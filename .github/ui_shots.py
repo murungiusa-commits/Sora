@@ -424,6 +424,25 @@ for attempt in range(3):
         break
     time.sleep(2)
 
+# Build a contact sheet of all AOD screenshots when Pillow is available.
+try:
+    from PIL import Image
+    import glob
+    aod_files = sorted(glob.glob(os.path.join(OUT, "aod-*.png")))
+    if aod_files:
+        images = [Image.open(f).convert("RGB") for f in aod_files]
+        width = sum(i.width for i in images)
+        height = max(i.height for i in images)
+        sheet = Image.new("RGB", (width, height), (0, 0, 0))
+        x = 0
+        for image in images:
+            sheet.paste(image, (x, 0))
+            x += image.width
+        sheet.save(os.path.join(OUT, "aod-overview.png"))
+        debug(f"wrote aod-overview.png {width}x{height}")
+except Exception as e:
+    debug(f"contact sheet skipped: {e}")
+
 for name in sorted(os.listdir(OUT)):
     if name.endswith(".png"):
         print("result", name, os.path.getsize(os.path.join(OUT, name)), flush=True)
