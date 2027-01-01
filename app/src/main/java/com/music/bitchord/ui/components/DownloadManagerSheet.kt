@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -209,6 +210,8 @@ fun DownloadManagerPage(
     val session by DownloadSession.state.collectAsStateWithLifecycle()
     // Newest ask last, the order the queue will actually reach them in.
     val items = remember(session.items) { session.items.sortedBy { it.sequence } }
+    var selectionMode by remember { mutableStateOf(false) }
+    val selected = remember { mutableStateOf<Set<String>>(emptySet()) }
 
     DisposableEffect(Unit) {
         onDispose { DownloadSession.markSeen() }
@@ -238,6 +241,9 @@ fun DownloadManagerPage(
                         },
                         modifier = Modifier.weight(1f),
                     )
+                    TextButton(onClick = { selectionMode = !selectionMode; if (!selectionMode) selected.value = emptySet() }) {
+                        Text(stringResource(if (selectionMode) R.string.done else R.string.select))
+                    }
                     if (session.busy) {
                         TextButton(
                             onClick = {
@@ -286,9 +292,23 @@ fun DownloadManagerPage(
             }
         }
 
+        if (selectionMode) {
+            item(key = "selection-actions") {
+                Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.queue_selected_count, selected.value.size), modifier = Modifier.weight(1f))
+                    TextButton(onClick = { selected.value.forEach { Downloads.cancel(it) }; selected.value = emptySet() }) { Text(stringResource(R.string.cancel)) }
+                    TextButton(onClick = { selected.value.forEach { Downloads.retry(context, it) }; selected.value = emptySet() }) { Text(stringResource(R.string.retry)) }
+                }
+            }
+        }
         items(items, key = { it.videoId }) { item ->
             DownloadManagerRow(
                 item = item,
+                selectionMode = selectionMode,
+                selected = item.videoId in selected.value,
+                onToggleSelect = {
+                    selected.value = if (item.videoId in selected.value) selected.value - item.videoId else selected.value + item.videoId
+                },
                 onCancel = { Downloads.cancel(item.videoId) },
                 onPause = { Downloads.pause(item.videoId) },
                 onResume = { Downloads.resume(context, item.videoId) },
@@ -302,6 +322,9 @@ fun DownloadManagerPage(
 @Composable
 private fun DownloadManagerRow(
     item: DownloadSession.Item,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
+    onToggleSelect: () -> Unit = {},
     onCancel: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
@@ -313,6 +336,7 @@ private fun DownloadManagerRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable(enabled = selectionMode) { onToggleSelect() }
             .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -410,15 +434,19 @@ private fun DownloadManagerRow(
         // One control, and which one it is follows the row's state: a running
         // track can be stopped, a failed one can be asked for again, and a
         // finished one needs nothing at all.
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            when {
-                failed != null -> RowAction(Icons.Rounded.Refresh, stringResource(R.string.retry), onRetry)
-                progress is DownloadProgress.Paused -> RowAction(Icons.Rounded.PlayArrow, stringResource(R.string.resume), onResume)
-                progress is DownloadProgress.Running || progress is DownloadProgress.Queued -> {
-                    RowAction(Icons.Rounded.Pause, stringResource(R.string.pause), onPause)
-                    RowAction(Icons.Rounded.Close, stringResource(R.string.cancel), onCancel)
+        if (selectionMode) {
+            Checkbox(checked = selected, onCheckedChange = { onToggleSelect() })
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                when {
+                    failed != null -> RowAction(Icons.Rounded.Refresh, stringResource(R.string.retry), onRetry)
+                    progress is DownloadProgress.Paused -> RowAction(Icons.Rounded.PlayArrow, stringResource(R.string.resume), onResume)
+                    progress is DownloadProgress.Running || progress is DownloadProgress.Queued -> {
+                        RowAction(Icons.Rounded.Pause, stringResource(R.string.pause), onPause)
+                        RowAction(Icons.Rounded.Close, stringResource(R.string.cancel), onCancel)
+                    }
+                    else -> Spacer(Modifier.width(36.dp))
                 }
-                else -> Spacer(Modifier.width(36.dp))
             }
         }
     }

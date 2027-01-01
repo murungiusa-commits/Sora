@@ -68,6 +68,7 @@ import androidx.compose.material.icons.rounded.MusicOff
 import androidx.compose.material.icons.rounded.MotionPhotosOff
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Draw
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.SignalCellularAlt
@@ -295,6 +296,7 @@ fun SettingsScreen(
     val showVideoQualityButton by AppSettings.showVideoQualityButton.collectAsStateWithLifecycle()
     val pipEnabled by AppSettings.pipEnabled.collectAsStateWithLifecycle()
     val offlineMode by AppSettings.offlineMode.collectAsStateWithLifecycle()
+    val resumeLongAudio by AppSettings.resumeLongAudio.collectAsStateWithLifecycle()
     val videoTapTogglesBorderless by AppSettings.videoTapTogglesBorderless.collectAsStateWithLifecycle()
     val showMusicVideoPicture by AppSettings.showMusicVideoPicture.collectAsStateWithLifecycle()
     val fullBleedDetailArtwork by AppSettings.fullBleedDetailArtwork.collectAsStateWithLifecycle()
@@ -1596,6 +1598,21 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setOfflineMode(!offlineMode) },
+                )
+            }
+            val resumeLongAudioTitle = stringResource(R.string.resume_long_audio_title)
+            row(resumeLongAudioTitle, "resume", "long", "audio", "podcast") {
+                SettingsRow(
+                    icon = Icons.Rounded.PlayArrow,
+                    title = resumeLongAudioTitle,
+                    subtitle = stringResource(R.string.resume_long_audio_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = resumeLongAudio,
+                            onCheckedChange = AppSettings::setResumeLongAudio,
+                        )
+                    },
+                    onClick = { AppSettings.setResumeLongAudio(!resumeLongAudio) },
                 )
             }
             // Listed at every width: the page itself keeps the framed sleeve

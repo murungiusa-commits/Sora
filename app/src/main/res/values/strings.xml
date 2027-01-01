@@ -1632,4 +1632,7 @@
     <string name="offline_mode_notice">Offline mode is on. Showing downloads only.</string>
     <string name="paused">Paused</string>
     <string name="resume">Resume</string>
+    <string name="select">Select</string>
+    <string name="resume_long_audio_title">Resume long audio</string>
+    <string name="resume_long_audio_subtitle">Continue podcasts and audiobooks where you stopped</string>
 </resources>

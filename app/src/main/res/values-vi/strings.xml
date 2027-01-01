@@ -1670,4 +1670,7 @@
     <string name="pip_subtitle">Keep watching a video in a small window when you leave the app</string>
     <string name="pip_title">Picture-in-picture</string>
     <string name="resume">Resume</string>
+    <string name="select">Select</string>
+    <string name="resume_long_audio_title">Resume long audio</string>
+    <string name="resume_long_audio_subtitle">Continue podcasts and audiobooks where you stopped</string>
 </resources>

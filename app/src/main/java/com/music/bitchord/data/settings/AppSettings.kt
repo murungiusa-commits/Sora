@@ -687,6 +687,12 @@ object AppSettings {
     /** Per-song lyrics timing offsets, keyed by video or track id. */
     val lyricsOffsetBySong = MutableStateFlow<Map<String, Int>>(emptyMap())
 
+    /** Saved playback positions for long audio (podcasts/audiobooks), keyed by video or track id. */
+    val resumePositions = MutableStateFlow<Map<String, Long>>(emptyMap())
+
+    /** Resume long audio where it was stopped. */
+    val resumeLongAudio = MutableStateFlow(true)
+
     /** Shows translate/globe lyric action buttons in the lyrics view. */
     val showLyricsActions = MutableStateFlow(true)
 
@@ -1431,6 +1437,8 @@ object AppSettings {
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
         lyricsOffsetBySong.value = loadLyricsOffsetMap()
+        resumePositions.value = loadResumePositionsMap()
+        resumeLongAudio.value = prefs.getBoolean(KEY_RESUME_LONG_AUDIO, true)
         showLyricsActions.value = prefs.getBoolean(KEY_SHOW_LYRICS_ACTIONS, true)
         inlineLyricsFontScale.value = prefs.getFloat(KEY_INLINE_LYRICS_FONT_SCALE, 1f)
             .coerceIn(MIN_INLINE_LYRICS_FONT_SCALE, MAX_INLINE_LYRICS_FONT_SCALE)
@@ -2311,6 +2319,34 @@ object AppSettings {
     private fun persistLyricsOffsetMap(map: Map<String, Int>) {
         val raw = map.entries.joinToString(";") { "${it.key},${it.value}" }
         prefs.edit().putString(KEY_LYRICS_OFFSET_BY_SONG, raw).apply()
+    }
+
+    fun resumePositionFor(videoId: String): Long =
+        resumePositions.value[videoId] ?: 0L
+
+    fun setResumePosition(videoId: String, positionMs: Long) {
+        val updated = resumePositions.value.toMutableMap()
+        if (positionMs <= 0L) updated.remove(videoId) else updated[videoId] = positionMs
+        resumePositions.value = updated
+        val raw = updated.entries.joinToString(";") { "${it.key},${it.value}" }
+        prefs.edit().putString(KEY_RESUME_POSITIONS, raw).apply()
+    }
+
+    fun setResumeLongAudio(value: Boolean) {
+        resumeLongAudio.value = value
+        prefs.edit().putBoolean(KEY_RESUME_LONG_AUDIO, value).apply()
+    }
+
+    private fun loadResumePositionsMap(): Map<String, Long> {
+        val raw = prefs.getString(KEY_RESUME_POSITIONS, null) ?: return emptyMap()
+        return try {
+            raw.split(";").mapNotNull { part ->
+                val bits = part.split(",", limit = 2)
+                if (bits.size == 2) bits[0] to bits[1].toLong() else null
+            }.toMap()
+        } catch (e: Exception) {
+            emptyMap()
+        }
     }
 
     fun setShowLyricsActions(value: Boolean) {
@@ -3285,6 +3321,8 @@ object AppSettings {
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
     private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"
     private const val KEY_LYRICS_OFFSET_BY_SONG = "lyrics_offset_by_song"
+    private const val KEY_RESUME_POSITIONS = "resume_positions"
+    private const val KEY_RESUME_LONG_AUDIO = "resume_long_audio"
     private const val KEY_SHOW_LYRICS_ACTIONS = "show_lyrics_actions"
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"

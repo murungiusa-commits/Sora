@@ -1182,6 +1182,13 @@ class PlaybackService : MediaLibraryService() {
             loadAutoplayForCurrentTrack()
             loadLyricsForCurrentTrack()
             if (exoPlayer.isPlaying) startLyricsTicker()
+            // Resume long audio (podcasts/audiobooks) where it was stopped.
+            mediaItem?.toSong()?.let { song ->
+                if (AppSettings.resumeLongAudio.value && song.durationMillis() >= 600_000L) {
+                    val saved = AppSettings.resumePositionFor(song.videoId)
+                    if (saved > 0L) exoPlayer.seekTo(saved)
+                }
+            }
             refreshCustomLayouts()
         }
 
@@ -8912,11 +8919,22 @@ class PlaybackService : MediaLibraryService() {
     private fun startLyricsTicker() {
         if (lyricsTickerJob?.isActive == true) return
         lyricsTickerJob = scope.launch(Dispatchers.Main) {
+            var ticks = 0
             while (isActive) {
                 updateLyricSubtitle()
+                ticks++
+                if (ticks % 20 == 0) saveResumePositionIfNeeded()
                 delay(500L)
             }
         }
+    }
+
+    private fun saveResumePositionIfNeeded() {
+        if (!AppSettings.resumeLongAudio.value) return
+        val exoPlayer = player ?: return
+        val song = exoPlayer.currentMediaItem?.toSong() ?: return
+        if (song.durationMillis() < 600_000L) return
+        AppSettings.setResumePosition(song.videoId, exoPlayer.currentPosition)
     }
 
     private fun stopLyricsTicker() {
