@@ -42,7 +42,6 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.PlaybackPosition
 import com.music.bitchord.ui.player.SyncedLyricsPanel
-import com.music.bitchord.ui.player.rememberLyricPlayhead
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
@@ -148,9 +147,6 @@ fun AodScreen(
                         looking = true,
                         isPlaying = isPlaying,
                         onSeekToLine = onSeek,
-                        controlsOpen = true,
-                        onRevealControls = {},
-                        onHideControls = {},
                         centerFocus = true,
                         modifier = Modifier.fillMaxSize(),
                     )

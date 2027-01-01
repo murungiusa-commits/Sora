@@ -1258,12 +1258,11 @@ private fun BitChordApp(
     val aodBurnInShift by AppSettings.aodBurnInShift.collectAsStateWithLifecycle()
     val view = LocalView.current
     DisposableEffect(view) {
-        val previous = view.onTouchListener
         view.setOnTouchListener { _, _ ->
             lastTouchMs = System.currentTimeMillis()
             false
         }
-        onDispose { view.setOnTouchListener(previous) }
+        onDispose { view.setOnTouchListener(null) }
     }
     if (showAod) {
         val window = (context as? android.app.Activity)?.window

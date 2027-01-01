@@ -98,7 +98,7 @@ import com.music.bitchord.ui.components.IosSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
-import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -165,6 +165,7 @@ import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.scrobbling.LastFM
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.AodAllowedMode
 import com.music.bitchord.data.settings.OutputPcmMode
 import com.music.bitchord.data.settings.BitPerfectMode
 import com.music.bitchord.playback.AudioOutputStatus
@@ -1649,7 +1650,7 @@ fun SettingsScreen(
                 var aodTimeoutDraft by remember { mutableStateOf(if (aodTimeoutSeconds >= 60) (aodTimeoutSeconds / 60).toString() else aodTimeoutSeconds.toString()) }
                 var aodTimeoutInMinutes by remember { mutableStateOf(aodTimeoutSeconds >= 60) }
                 SettingsRow(
-                    icon = Icons.Rounded.Timer,
+                    icon = Icons.Rounded.AccessTime,
                     title = stringResource(R.string.aod_timeout),
                     subtitle = if (aodTimeoutSeconds <= 0) stringResource(R.string.aod_timeout_off) else if (aodTimeoutSeconds >= 60) stringResource(R.string.aod_timeout_minutes, aodTimeoutSeconds / 60) else stringResource(R.string.aod_timeout_seconds, aodTimeoutSeconds),
                     onClick = { showAodTimeoutDialog = true },
@@ -1687,7 +1688,7 @@ fun SettingsScreen(
                 }
 
                 SettingsRow(
-                    icon = Icons.Rounded.PlayCircle,
+                    icon = Icons.Rounded.PlayArrow,
                     title = stringResource(R.string.aod_allowed_mode),
                     subtitle = if (aodAllowedMode == AodAllowedMode.PLAYING_ONLY) stringResource(R.string.aod_allowed_mode_playing) else stringResource(R.string.aod_allowed_mode_any),
                     onClick = {
@@ -1698,7 +1699,7 @@ fun SettingsScreen(
                 )
 
                 SettingsRow(
-                    icon = Icons.Rounded.TextFields,
+                    icon = Icons.Rounded.FormatSize,
                     title = stringResource(R.string.aod_match_main_lyrics_style),
                     subtitle = stringResource(R.string.aod_match_main_lyrics_style_subtitle),
                     trailing = {
@@ -1721,7 +1722,7 @@ fun SettingsScreen(
                 }
 
                 SettingsRow(
-                    icon = Icons.Rounded.GridView,
+                    icon = Icons.Rounded.Dashboard,
                     title = stringResource(R.string.aod_burn_in_shift),
                     subtitle = stringResource(R.string.aod_burn_in_shift_subtitle),
                     trailing = {
