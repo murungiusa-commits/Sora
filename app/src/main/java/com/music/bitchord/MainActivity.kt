@@ -86,6 +86,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Brightness4
 import androidx.compose.material.icons.rounded.NorthWest
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ArrowUpward
@@ -1290,6 +1291,7 @@ private fun BitChordApp(
                 isPlaying = player.isPlaying,
                 position = player.position,
                 lyrics = lyrics,
+                isShuffleEnabled = shuffleEnabled,
                 durationMs = player.durationMs,
                 onPlayPause = { controller?.let { if (player.isPlaying) it.pause() else it.play() } },
                 onNext = { controller?.seekToNextMediaItem() },
@@ -1309,7 +1311,7 @@ private fun BitChordApp(
             contentAlignment = Alignment.TopEnd,
         ) {
             IconButton(onClick = { showAod = true }) {
-                Text("AOD", color = Color.White)
+                Icon(Icons.Rounded.Brightness4, contentDescription = "Always on display", tint = Color.White)
             }
         }
     }

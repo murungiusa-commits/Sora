@@ -10,48 +10,30 @@ class AodTimeoutTest {
     @Test
     fun offNeverTriggers() {
         assertFalse(
-            AodTimeout.shouldTrigger(
-                timeoutSeconds = 0,
-                allowedMode = AodAllowedMode.PLAYING_ONLY,
-                isForeground = true,
-                isPlaying = true,
-                elapsedSinceLastTouchMs = 1_000_000,
-            ),
+            AodTimeout.shouldTrigger(0, AodAllowedMode.PLAYING_ONLY, true, true, 1_000_000),
         )
     }
 
     @Test
     fun countsFromLastTouch() {
-        assertFalse(
-            AodTimeout.shouldTrigger(10, AodAllowedMode.PLAYING_ONLY, true, true, 9_000),
-        )
-        assertTrue(
-            AodTimeout.shouldTrigger(10, AodAllowedMode.PLAYING_ONLY, true, true, 10_000),
-        )
+        assertFalse(AodTimeout.shouldTrigger(10, AodAllowedMode.PLAYING_ONLY, true, true, 9_000))
+        assertTrue(AodTimeout.shouldTrigger(10, AodAllowedMode.PLAYING_ONLY, true, true, 10_000))
     }
 
     @Test
     fun onlyForeground() {
-        assertFalse(
-            AodTimeout.shouldTrigger(10, AodAllowedMode.PLAYING_ONLY, false, true, 20_000),
-        )
+        assertFalse(AodTimeout.shouldTrigger(10, AodAllowedMode.PLAYING_ONLY, false, true, 20_000))
     }
 
     @Test
     fun playingOnlyMode() {
-        assertFalse(
-            AodTimeout.shouldTrigger(10, AodAllowedMode.PLAYING_ONLY, true, false, 20_000),
-        )
-        assertTrue(
-            AodTimeout.shouldTrigger(10, AodAllowedMode.PLAYING_ONLY, true, true, 20_000),
-        )
+        assertFalse(AodTimeout.shouldTrigger(10, AodAllowedMode.PLAYING_ONLY, true, false, 20_000))
+        assertTrue(AodTimeout.shouldTrigger(10, AodAllowedMode.PLAYING_ONLY, true, true, 20_000))
     }
 
     @Test
     fun anyTimeMode() {
-        assertTrue(
-            AodTimeout.shouldTrigger(10, AodAllowedMode.ANY_TIME, true, false, 20_000),
-        )
+        assertTrue(AodTimeout.shouldTrigger(10, AodAllowedMode.ANY_TIME, true, false, 20_000))
     }
 
     @Test
@@ -64,5 +46,22 @@ class AodTimeoutTest {
     fun lyricStyleMapping() {
         assertTrue(AodLyricStyle.useMainStyle(true))
         assertFalse(AodLyricStyle.useMainStyle(false))
+    }
+
+    @Test
+    fun clockStyleListHasFour() {
+        assertEquals(4, AodClockStyles.all.size)
+    }
+
+    @Test
+    fun wordByWordMapping() {
+        assertEquals(-1, AodWordHighlight.currentWordIndex(emptyList(), 1000))
+    }
+
+    @Test
+    fun dimAfterTiming() {
+        assertFalse(AodDimAfter.shouldDim(0, 100_000))
+        assertFalse(AodDimAfter.shouldDim(30, 20_000))
+        assertTrue(AodDimAfter.shouldDim(30, 30_000))
     }
 }

@@ -1,14 +1,18 @@
 package com.music.bitchord.ui.aod
 
+import com.music.bitchord.data.lyrics.LyricWord
 import com.music.bitchord.data.settings.AodAllowedMode
 
-/**
- * Pure timeout logic for automatic always on display.
- *
- * Counts from the last touch inside the app. It only fires while the app is in
- * the foreground, and only while a song is playing when [AodAllowedMode.PLAYING_ONLY]
- * is selected. A timeout of zero or less means "never automatic".
- */
+enum class AodClockStyle { PLAIN, BOLD, THIN, RETRO }
+
+object AodClockStyles {
+    val all: List<AodClockStyle> = AodClockStyle.entries
+}
+
+object AodAccents {
+    val all: List<String> = listOf("teal", "pink", "purple", "blue", "white")
+}
+
 object AodTimeout {
     fun shouldTrigger(
         timeoutSeconds: Int,
@@ -24,10 +28,24 @@ object AodTimeout {
     }
 }
 
-/**
- * Maps the "match main lyrics style" switch to whether AOD should reuse the
- * main lyrics effects. When false, AOD uses a calm dim style.
- */
 object AodLyricStyle {
     fun useMainStyle(matchMainLyricsStyle: Boolean): Boolean = matchMainLyricsStyle
+}
+
+object AodWordHighlight {
+    fun currentWordIndex(words: List<LyricWord>, positionMs: Long): Int {
+        if (words.isEmpty()) return -1
+        var index = -1
+        words.forEachIndexed { i, word ->
+            if (positionMs >= word.startMs) index = i
+        }
+        return index
+    }
+}
+
+object AodDimAfter {
+    fun shouldDim(dimAfterSeconds: Int, elapsedSinceTouchMs: Long): Boolean {
+        if (dimAfterSeconds <= 0) return false
+        return elapsedSinceTouchMs >= dimAfterSeconds * 1000L
+    }
 }

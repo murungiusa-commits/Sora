@@ -308,6 +308,12 @@ fun SettingsScreen(
     val aodMatchMainLyricsStyle by AppSettings.aodMatchMainLyricsStyle.collectAsStateWithLifecycle()
     val aodBrightness by AppSettings.aodBrightness.collectAsStateWithLifecycle()
     val aodBurnInShift by AppSettings.aodBurnInShift.collectAsStateWithLifecycle()
+    val aodAlbumArt by AppSettings.aodAlbumArt.collectAsStateWithLifecycle()
+    val aodClockStyle by AppSettings.aodClockStyle.collectAsStateWithLifecycle()
+    val aodAccent by AppSettings.aodAccent.collectAsStateWithLifecycle()
+    val aodWordByWord by AppSettings.aodWordByWord.collectAsStateWithLifecycle()
+    val aodDoubleTapToExit by AppSettings.aodDoubleTapToExit.collectAsStateWithLifecycle()
+    val aodDimAfterSeconds by AppSettings.aodDimAfterSeconds.collectAsStateWithLifecycle()
     val videoTapTogglesBorderless by AppSettings.videoTapTogglesBorderless.collectAsStateWithLifecycle()
     val showMusicVideoPicture by AppSettings.showMusicVideoPicture.collectAsStateWithLifecycle()
     val fullBleedDetailArtwork by AppSettings.fullBleedDetailArtwork.collectAsStateWithLifecycle()
@@ -1732,6 +1738,78 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setAodBurnInShift(!aodBurnInShift) },
+                )
+
+                SettingsRow(
+                    icon = Icons.Rounded.Lock,
+                    title = "AOD album art",
+                    subtitle = "Show very dim album art behind lyrics",
+                    trailing = {
+                        IosSwitch(
+                            checked = aodAlbumArt,
+                            onCheckedChange = AppSettings::setAodAlbumArt,
+                        )
+                    },
+                    onClick = { AppSettings.setAodAlbumArt(!aodAlbumArt) },
+                )
+
+                SettingsRow(
+                    icon = Icons.Rounded.Lock,
+                    title = "AOD clock style",
+                    subtitle = aodClockStyle,
+                    onClick = {
+                        val styles = listOf("plain", "bold", "thin", "retro")
+                        val next = styles[(styles.indexOf(aodClockStyle) + 1).coerceAtMost(styles.lastIndex)]
+                        AppSettings.setAodClockStyle(next)
+                    },
+                )
+
+                SettingsRow(
+                    icon = Icons.Rounded.Lock,
+                    title = "AOD accent colour",
+                    subtitle = aodAccent,
+                    onClick = {
+                        val accents = listOf("teal", "pink", "purple", "blue", "white")
+                        val next = accents[(accents.indexOf(aodAccent) + 1).coerceAtMost(accents.lastIndex)]
+                        AppSettings.setAodAccent(next)
+                    },
+                )
+
+                SettingsRow(
+                    icon = Icons.Rounded.Lock,
+                    title = "Word-by-word lyric highlight",
+                    subtitle = "Light up words in time with the song",
+                    trailing = {
+                        IosSwitch(
+                            checked = aodWordByWord,
+                            onCheckedChange = AppSettings::setAodWordByWord,
+                        )
+                    },
+                    onClick = { AppSettings.setAodWordByWord(!aodWordByWord) },
+                )
+
+                SettingsRow(
+                    icon = Icons.Rounded.Lock,
+                    title = "Double tap to exit",
+                    subtitle = "Exit AOD on double tap",
+                    trailing = {
+                        IosSwitch(
+                            checked = aodDoubleTapToExit,
+                            onCheckedChange = AppSettings::setAodDoubleTapToExit,
+                        )
+                    },
+                    onClick = { AppSettings.setAodDoubleTapToExit(!aodDoubleTapToExit) },
+                )
+
+                SettingsRow(
+                    icon = Icons.Rounded.Lock,
+                    title = "Dim after",
+                    subtitle = if (aodDimAfterSeconds <= 0) "Never" else "$aodDimAfterSeconds seconds",
+                    onClick = {
+                        val values = listOf(0, 15, 30, 60, 120)
+                        val next = values[(values.indexOf(aodDimAfterSeconds).let { if (it < 0) 0 else it } + 1) % values.size]
+                        AppSettings.setAodDimAfterSeconds(next)
+                    },
                 )
             }
             // Listed at every width: the page itself keeps the framed sleeve

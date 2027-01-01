@@ -714,6 +714,24 @@ object AppSettings {
     /** Shift the AOD content to reduce burn-in. */
     val aodBurnInShift = MutableStateFlow(true)
 
+    /** Show dim album art behind AOD lyrics. */
+    val aodAlbumArt = MutableStateFlow(false)
+
+    /** AOD clock style name. */
+    val aodClockStyle = MutableStateFlow("plain")
+
+    /** AOD accent color name. */
+    val aodAccent = MutableStateFlow("teal")
+
+    /** Highlight AOD lyrics word by word. */
+    val aodWordByWord = MutableStateFlow(false)
+
+    /** Exit AOD on double tap. */
+    val aodDoubleTapToExit = MutableStateFlow(true)
+
+    /** Seconds of no touch before AOD dims again. 0 means never. */
+    val aodDimAfterSeconds = MutableStateFlow(30)
+
     /** Shows translate/globe lyric action buttons in the lyrics view. */
     val showLyricsActions = MutableStateFlow(true)
 
@@ -1466,6 +1484,12 @@ object AppSettings {
         aodMatchMainLyricsStyle.value = prefs.getBoolean(KEY_AOD_MATCH_MAIN_LYRICS_STYLE, true)
         aodBrightness.value = prefs.getFloat(KEY_AOD_BRIGHTNESS, 0.15f).coerceIn(0.05f, 1f)
         aodBurnInShift.value = prefs.getBoolean(KEY_AOD_BURN_IN_SHIFT, true)
+        aodAlbumArt.value = prefs.getBoolean(KEY_AOD_ALBUM_ART, false)
+        aodClockStyle.value = prefs.getString(KEY_AOD_CLOCK_STYLE, "plain").orEmpty().ifBlank { "plain" }
+        aodAccent.value = prefs.getString(KEY_AOD_ACCENT, "teal").orEmpty().ifBlank { "teal" }
+        aodWordByWord.value = prefs.getBoolean(KEY_AOD_WORD_BY_WORD, false)
+        aodDoubleTapToExit.value = prefs.getBoolean(KEY_AOD_DOUBLE_TAP_TO_EXIT, true)
+        aodDimAfterSeconds.value = prefs.getInt(KEY_AOD_DIM_AFTER_SECONDS, 30).coerceAtLeast(0)
         showLyricsActions.value = prefs.getBoolean(KEY_SHOW_LYRICS_ACTIONS, true)
         inlineLyricsFontScale.value = prefs.getFloat(KEY_INLINE_LYRICS_FONT_SCALE, 1f)
             .coerceIn(MIN_INLINE_LYRICS_FONT_SCALE, MAX_INLINE_LYRICS_FONT_SCALE)
@@ -2396,6 +2420,36 @@ object AppSettings {
     fun setAodBurnInShift(value: Boolean) {
         aodBurnInShift.value = value
         prefs.edit().putBoolean(KEY_AOD_BURN_IN_SHIFT, value).apply()
+    }
+
+    fun setAodAlbumArt(value: Boolean) {
+        aodAlbumArt.value = value
+        prefs.edit().putBoolean(KEY_AOD_ALBUM_ART, value).apply()
+    }
+
+    fun setAodClockStyle(value: String) {
+        aodClockStyle.value = value
+        prefs.edit().putString(KEY_AOD_CLOCK_STYLE, value).apply()
+    }
+
+    fun setAodAccent(value: String) {
+        aodAccent.value = value
+        prefs.edit().putString(KEY_AOD_ACCENT, value).apply()
+    }
+
+    fun setAodWordByWord(value: Boolean) {
+        aodWordByWord.value = value
+        prefs.edit().putBoolean(KEY_AOD_WORD_BY_WORD, value).apply()
+    }
+
+    fun setAodDoubleTapToExit(value: Boolean) {
+        aodDoubleTapToExit.value = value
+        prefs.edit().putBoolean(KEY_AOD_DOUBLE_TAP_TO_EXIT, value).apply()
+    }
+
+    fun setAodDimAfterSeconds(value: Int) {
+        aodDimAfterSeconds.value = value.coerceAtLeast(0)
+        prefs.edit().putInt(KEY_AOD_DIM_AFTER_SECONDS, aodDimAfterSeconds.value).apply()
     }
 
     private fun loadResumePositionsMap(): Map<String, Long> {
@@ -3390,6 +3444,12 @@ object AppSettings {
     private const val KEY_AOD_MATCH_MAIN_LYRICS_STYLE = "aod_match_main_lyrics_style"
     private const val KEY_AOD_BRIGHTNESS = "aod_brightness"
     private const val KEY_AOD_BURN_IN_SHIFT = "aod_burn_in_shift"
+    private const val KEY_AOD_ALBUM_ART = "aod_album_art"
+    private const val KEY_AOD_CLOCK_STYLE = "aod_clock_style"
+    private const val KEY_AOD_ACCENT = "aod_accent"
+    private const val KEY_AOD_WORD_BY_WORD = "aod_word_by_word"
+    private const val KEY_AOD_DOUBLE_TAP_TO_EXIT = "aod_double_tap_to_exit"
+    private const val KEY_AOD_DIM_AFTER_SECONDS = "aod_dim_after_seconds"
     private const val KEY_SHOW_LYRICS_ACTIONS = "show_lyrics_actions"
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"
