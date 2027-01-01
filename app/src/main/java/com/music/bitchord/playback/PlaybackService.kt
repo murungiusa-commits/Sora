@@ -145,6 +145,7 @@ import com.music.bitchord.data.scrobbling.ListenBrainzManager
 import com.music.bitchord.data.scrobbling.ScrobbleManager
 import com.music.bitchord.data.settings.AppSettings
 import android.app.NotificationManager
+import android.os.Build
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import com.music.bitchord.data.settings.AudioQuality
