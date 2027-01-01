@@ -61,8 +61,9 @@ jobs:
           api-level: 34
           arch: x86_64
           script: |
+            set +e
             mkdir -p screenshots
-            APK=$(ls app/build/outputs/apk/dev/debug/*x86_64*.apk | head -1)
+            APK=$(ls app/build/outputs/apk/dev/debug/*x86_64*.apk 2>/dev/null | head -1)
             echo "APK=$APK"
             adb install -r -t "$APK" || true
             for perm in READ_MEDIA_AUDIO READ_MEDIA_VIDEO READ_MEDIA_IMAGES POST_NOTIFICATIONS READ_EXTERNAL_STORAGE; do
@@ -86,6 +87,24 @@ jobs:
             adb exec-out screencap -p > screenshots/03-search.png || true
             adb exec-out screencap -p > screenshots/04-downloads.png || true
             ls -la screenshots
+
+      - name: Publish screenshots branch
+        if: always()
+        run: |
+          if ! ls screenshots/*.png >/dev/null 2>&1; then
+            echo "No screenshots to publish"
+            exit 0
+          fi
+          git config user.email "sora-ci@users.noreply.github.com"
+          git config user.name "Sora CI"
+          git checkout --orphan screenshots-tmp
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          mkdir -p /tmp/shots && cp -r screenshots /tmp/shots/
+          find . -maxdepth 1 -mindepth 1 ! -name .git -exec rm -rf {} +
+          cp -r /tmp/shots/screenshots .
+          git add -f screenshots
+          git commit -q -m "Screenshots for ${GITHUB_SHA}" || true
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:ci/screenshots
 
       - name: Upload screenshots
         if: always()
