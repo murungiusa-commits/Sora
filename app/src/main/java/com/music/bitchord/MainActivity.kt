@@ -132,7 +132,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -1312,10 +1311,7 @@ private fun BitChordApp(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.TopEnd,
         ) {
-            IconButton(
-                onClick = { showAod = true },
-                modifier = Modifier.semantics { contentDescription = "Always on display" },
-            ) {
+            IconButton(onClick = { showAod = true }) {
                 Icon(Icons.Rounded.Brightness4, contentDescription = "Always on display", tint = Color.White)
             }
         }
