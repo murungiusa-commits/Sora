@@ -322,12 +322,16 @@ def capture_aod(filename, out_name, pause=False):
     tap_text(["Play"], scrolls=0, wait=2.0)
     time.sleep(8)
     dismiss_dialogs()
+    # Open the full player from the mini player bar.
+    w, h = screen_size()
+    tap(w // 2, h - 230)
+    time.sleep(6)
+    dismiss_dialogs()
     # The floating AOD button sits at the top right of the Now Playing screen.
     if not tap_text(["Always on display"], scrolls=0, wait=2.0):
-        w, h = screen_size()
-        tap(w - 80, 80)
+        tap(w - 80, 120)
         time.sleep(2)
-    time.sleep(2)
+    time.sleep(4)
     shot(out_name)
     dump(f"ui-{out_name.replace('.png', '.xml')}")
     if pause:
