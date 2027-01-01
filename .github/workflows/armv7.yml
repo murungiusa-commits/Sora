@@ -139,7 +139,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.2.141"
+          TAG="v1.2.142"
           APK=$(ls app/build/outputs/apk/prod/release/*armeabi-v7a*.apk | head -1)
           ASSET="sora-$TAG-armeabi-v7a.apk"
           cp "$APK" "$RUNNER_TEMP/$ASSET"
@@ -150,7 +150,7 @@ jobs:
               --repo "${{ github.repository }}" \
               --target "${{ github.sha }}" \
               --title "Sora $TAG (armeabi-v7a)" \
-              --notes "What's new in v1.2.141: in-app always on display with lyrics, controls, timeout and burn-in protection."
+              --notes "What's new in v1.2.142: redesigned AOD layout with real icons, clock styles, accent colours, word-by-word lyrics and dim-after."
           fi
 
       # Tests run after the APK is built and uploaded, so a known failing test
