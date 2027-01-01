@@ -109,6 +109,20 @@ jobs:
               -t 45 -pix_fmt yuv420p -c:v libx264 -preset ultrafast \
               -c:a aac -b:a 96k -shortest -movflags +faststart \
               /tmp/SoraTest.mp4 && ls -lh /tmp/SoraTest.mp4
+            for name in SoraTest SoraNoLyrics SoraLong; do
+              ffmpeg -y -loglevel error -f lavfi -i anullsrc=r=44100:cl=stereo \
+                -t 60 -q:a 4 -acodec libmp3lame /tmp/$name.mp3 && ls -lh /tmp/$name.mp3
+            done
+            cat > /tmp/SoraTest.lrc <<'LRC'
+[00:00.00] First normal lyric line
+[00:05.00] Second line for the player
+[00:10.00] A third synced line
+LRC
+            cat > /tmp/SoraLong.lrc <<'LRC'
+[00:00.00] This is a very long lyric line that should wrap onto a second line in the always on display view for testing
+[00:05.00] Short line after the long one
+LRC
+            : > /tmp/SoraNoLyrics.lrc
           else
             echo "ffmpeg not available"
           fi
@@ -119,16 +133,20 @@ jobs:
           for perm in READ_MEDIA_AUDIO READ_MEDIA_VIDEO READ_MEDIA_IMAGES POST_NOTIFICATIONS READ_EXTERNAL_STORAGE; do
             adb shell pm grant com.kisetsu.pro.dev android.permission.$perm || true
           done
-          # A local music video so the player's video fade can be photographed
-          # without depending on YouTube being reachable from the emulator.
-          if [ -f /tmp/SoraTest.mp4 ]; then
-            adb shell mkdir -p /sdcard/Music || true
-            adb push /tmp/SoraTest.mp4 /sdcard/Music/SoraTest.mp4 || true
-            adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///storage/emulated/0/Music/SoraTest.mp4 || true
-            adb shell content call --uri content://media/external --method scan_volume --arg external_primary || true
-            adb shell content call --uri content://media/external --method scan_file --arg /storage/emulated/0/Music/SoraTest.mp4 || true
-            sleep 4
-          fi
+          # Local audio files with and without lyrics, so AOD can be photographed
+          # for playing, paused, no-lyrics and long-line states.
+          adb shell mkdir -p /sdcard/Music || true
+          for name in SoraTest SoraNoLyrics SoraLong; do
+            if [ -f /tmp/$name.mp3 ]; then
+              adb push /tmp/$name.mp3 /sdcard/Music/$name.mp3 || true
+              if [ -f /tmp/$name.lrc ]; then adb push /tmp/$name.lrc /sdcard/Music/$name.lrc || true; fi
+              adb shell touch /storage/emulated/0/Music/$name.mp3 /storage/emulated/0/Music/$name.lrc 2>/dev/null || true
+              adb shell am broadcast --receiver-include-background -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///storage/emulated/0/Music/$name.mp3 || true
+            fi
+          done
+          adb shell content call --uri content://media/ --method scan_volume --arg external_primary || true
+          adb shell cmd media_scanner scan-file /storage/emulated/0/Music 2>/dev/null || true
+          sleep 12
           # Skip onboarding: mark the welcome pages complete in the app's own
           # preferences so the screenshot script starts on the Home tab.
           cat > /tmp/bitchord_settings.xml <<'XML'
@@ -153,6 +171,47 @@ jobs:
           sleep 25
           adb shell dumpsys activity activities | grep -i kisetsu | head -5 || true
           python3 .github/ui_shots.py 2>&1 | tee screens/ui-shots.log || true
+          python3 -m pip install --quiet Pillow || true
+          python3 - <<'PY'
+from PIL import Image
+import glob, os
+files = sorted(glob.glob("screens/aod-*.png"))
+if files:
+    images = [Image.open(f).convert("RGB") for f in files]
+    width = sum(i.width for i in images)
+    height = max(i.height for i in images)
+    sheet = Image.new("RGB", (width, height), (0, 0, 0))
+    x = 0
+    for image in images:
+        sheet.paste(image, (x, 0))
+        x += image.width
+    sheet.save("screens/aod-overview.png")
+    print("wrote screens/aod-overview.png", width, height)
+PY
+          python3 - <<'PY'
+import os, sys
+required = [
+    "aod-playing.png",
+    "aod-paused.png",
+    "aod-nolyrics.png",
+    "aod-longline.png",
+    "aod-settings.png",
+    "aod-styles.png",
+    "aod-overview.png",
+]
+missing = []
+for name in required:
+    path = os.path.join("screens", name)
+    if not os.path.exists(path) or os.path.getsize(path) < 1000:
+        missing.append(name)
+print("AOD screenshot sizes:")
+for name in required:
+    path = os.path.join("screens", name)
+    print(name, os.path.getsize(path) if os.path.exists(path) else "MISSING")
+if missing:
+    print("Missing AOD screenshots:", ", ".join(missing))
+    sys.exit(1)
+PY
           sleep 5
           kill $LOGCAT_PID 2>/dev/null || true
           wait $LOGCAT_PID 2>/dev/null || true

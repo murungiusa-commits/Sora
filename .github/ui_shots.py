@@ -287,6 +287,9 @@ if tap_text(["Switch account", "Account"], scrolls=0):
             time.sleep(2)
             dump("ui-settings-aod.xml")
             shot("aod-settings.png")
+            swipe_vertical()
+            time.sleep(1)
+            shot("aod-styles.png")
         # Show the local music folder picker row too.
         if type_into_edittext("Local music folder", clear=True):
             time.sleep(2)
@@ -300,7 +303,42 @@ if tap_text(["Switch account", "Account"], scrolls=0):
         sh(["adb", "shell", "input", "keyevent", "4"], check=False)
         time.sleep(1.0)
 
-# Local Music: play the test video pushed by the workflow, if it was indexed.
+def capture_aod(filename, out_name, pause=False):
+    """Open one local song, start it, then capture its AOD screen."""
+    start_app()
+    dismiss_dialogs()
+    if not tap_text(["Library"], scrolls=0):
+        return False
+    dismiss_dialogs()
+    if not tap_text(["Local Music"], scrolls=6):
+        return False
+    dismiss_dialogs()
+    time.sleep(2)
+    if not tap_text([filename], scrolls=8, wait=3.0):
+        debug(f"local song not found: {filename}")
+        return False
+    dismiss_dialogs()
+    time.sleep(2)
+    tap_text(["Play"], scrolls=0, wait=2.0)
+    time.sleep(8)
+    dismiss_dialogs()
+    # The floating AOD button sits at the top right of the Now Playing screen.
+    if not tap_text(["Always on display"], scrolls=0, wait=2.0):
+        w, h = screen_size()
+        tap(w - 80, 80)
+        time.sleep(2)
+    time.sleep(2)
+    shot(out_name)
+    dump(f"ui-{out_name.replace('.png', '.xml')}")
+    if pause:
+        if tap_text(["Pause"], scrolls=0, wait=1.5):
+            time.sleep(1.5)
+            shot("aod-paused.png")
+            dump("ui-aod-paused.xml")
+    tap_text(["Exit"], scrolls=0, wait=1.5)
+    return True
+
+# Local Music: play the bundled test songs and capture AOD states.
 start_app()
 dismiss_dialogs()
 if tap_text(["Library"], scrolls=0):
@@ -312,28 +350,13 @@ if tap_text(["Library"], scrolls=0):
         time.sleep(2)
         shot("06-local-music.png")
         dump("ui-local-music.xml")
-        if tap_text(["SoraTest"], scrolls=8, wait=3.0):
-            dismiss_dialogs()
-            time.sleep(2)
-            shot("07-local-video-tapped.png")
-            dump("ui-after-video-tap.xml")
-            # If the row opened a page with a play button, start it.
-            if tap_text(["Play"], scrolls=0, wait=2.0):
-                pass
-            time.sleep(8)
-            dismiss_dialogs()
-            shot("08-video-player.png")
-            dump("ui-video-player.xml")
-            time.sleep(1)
-            w, h = screen_size()
-            tap(w // 2, int(h * 0.28))
-            time.sleep(5)
-            shot("09-video-borderless.png")
-            dump("ui-video-borderless.xml")
-        sh(["adb", "shell", "input", "keyevent", "4"], check=False)
-        time.sleep(1.0)
-        sh(["adb", "shell", "input", "keyevent", "4"], check=False)
-        time.sleep(1.0)
+        capture_aod("SoraTest", "aod-playing.png", pause=True)
+        capture_aod("SoraNoLyrics", "aod-nolyrics.png")
+        capture_aod("SoraLong", "aod-longline.png")
+    sh(["adb", "shell", "input", "keyevent", "4"], check=False)
+    time.sleep(1.0)
+    sh(["adb", "shell", "input", "keyevent", "4"], check=False)
+    time.sleep(1.0)
 
 # Search with music videos available.
 start_app()
