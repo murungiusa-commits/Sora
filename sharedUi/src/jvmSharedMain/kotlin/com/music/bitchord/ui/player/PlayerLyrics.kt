@@ -1834,6 +1834,7 @@ internal fun LyricsPanel(
      * read from its top edge leaves most of the screen below the words.
      */
     centerFocus: Boolean = false,
+    onImportLyrics: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val panelPlaying = isPlaying && active
@@ -2068,11 +2069,17 @@ internal fun LyricsPanel(
             LyricsSkeleton(empty)
         } else {
             Box(empty, contentAlignment = Alignment.Center) {
-                Text(
-                    text = stringResource(Res.string.no_lyrics_for_track),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White.copy(alpha = 0.6f),
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = stringResource(Res.string.no_lyrics_for_track),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White.copy(alpha = 0.6f),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    androidx.compose.material3.TextButton(onClick = onImportLyrics) {
+                        Text("Add lyrics")
+                    }
+                }
             }
         }
         return

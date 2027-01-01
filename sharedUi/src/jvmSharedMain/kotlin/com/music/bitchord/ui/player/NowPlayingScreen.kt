@@ -940,6 +940,7 @@ fun NowPlayingScreen(
     onQueueRemoveEntries: suspend (List<QueueEntryIdentity>) -> Unit = {},
     onQueueAddAllToPlaylist: (List<Song>) -> Unit = {},
     onOpenMenu: () -> Unit,
+    onImportLyrics: () -> Unit = {},
     onOpenAlbum: (String) -> Unit,
     /**
      * Opens an artist's page. [browseId] is null for anyone but the lead credit:
@@ -2847,6 +2848,7 @@ fun NowPlayingScreen(
                                     onPickLine = lyricPicker.pick,
                                     onTogglePick = lyricPicker.toggle,
                                     centerFocus = true,
+                                    onImportLyrics = onImportLyrics,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }
@@ -4666,6 +4668,7 @@ fun NowPlayingScreen(
                                         picked = lyricPicker.picks,
                                         onPickLine = lyricPicker.pick,
                                         onTogglePick = lyricPicker.toggle,
+                                        onImportLyrics = onImportLyrics,
                                         modifier = Modifier.fillMaxSize(),
                                     )
                                 }

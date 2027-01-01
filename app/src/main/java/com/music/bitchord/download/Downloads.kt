@@ -1436,6 +1436,10 @@ object Downloads {
                 val artworkUri = if (route.video) null else MediaTagger.persistArtwork(context, track.thumbnailUrl, cover)
                 val savedUri = destination.commit()
                 pending = null
+                val lyricsText = words?.let { it.enhanced ?: it.plain }
+                if (!route.video && lyricsText != null) {
+                    com.music.bitchord.data.lyrics.LyricsSidecar.write(context, savedUri.toString(), lyricsText)
+                }
                 remember(song, track, savedUri, route.downloadFormat, artworkUri, isVideo = route.video)
                 DownloadSession.done(id)
                 clear(id)

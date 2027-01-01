@@ -363,6 +363,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val artist: String,
         val durationMs: Long,
         val album: String?,
+        val localUri: String? = null,
     )
 
     private var currentLyricsRequest: LyricsRequest? = null
@@ -392,7 +393,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val text = raw.trim()
         if (text.isEmpty()) return
         val request = currentLyricsRequest ?: return
-        com.music.bitchord.data.lyrics.LocalLyrics.put(getApplication(), request.videoId, text)
+        com.music.bitchord.data.lyrics.LocalLyrics.put(getApplication(), request.videoId, text, request.localUri)
         lyricsFor = null
         loadLyrics(request.videoId, request.title, request.artist, request.durationMs, request.album)
     }
@@ -425,7 +426,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         lyricsFor = key
         lyricsGeneration += 1
         val generation = lyricsGeneration
-        currentLyricsRequest = LyricsRequest(videoId, title, artist, durationMs, album)
+        currentLyricsRequest = LyricsRequest(videoId, title, artist, durationMs, album, localUri)
         selectedLyricsSource = null
         manualLyricsJobs.values.forEach(Job::cancel)
         manualLyricsJobs.clear()
@@ -496,7 +497,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             // Lyrics the listener imported themselves win outright.
-            com.music.bitchord.data.lyrics.LocalLyrics.textFor(getApplication(), videoId)?.let { raw ->
+            com.music.bitchord.data.lyrics.LocalLyrics.textFor(getApplication(), videoId, localUri)?.let { raw ->
                 EmbeddedLyrics.linesOf(raw)?.let { lines ->
                     _lyrics.value = lines
                     _lyricsSource.value = null

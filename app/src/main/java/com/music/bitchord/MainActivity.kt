@@ -464,6 +464,9 @@ class MainActivity : AppCompatActivity() {
         @Volatile
         var pipCandidate: Boolean = false
 
+        /** Shared touch timestamp for the AOD countdown; updated by every touch. */
+        var lastTouchMsState: androidx.compose.runtime.MutableState<Long>? = null
+
         const val ACTION_OPEN_LIGHTNING = "com.music.bitchord.action.OPEN_LIGHTNING"
         val openLightning = kotlinx.coroutines.flow.MutableStateFlow(false)
 
@@ -482,6 +485,11 @@ class MainActivity : AppCompatActivity() {
         ) {
             try { enterPictureInPictureMode() } catch (_: Throwable) { }
         }
+    }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent?): Boolean {
+        MainActivity.lastTouchMsState?.value = System.currentTimeMillis()
+        return super.dispatchTouchEvent(ev)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -1253,7 +1261,9 @@ private fun BitChordApp(
     val player = rememberPlayerState(controller)
     val shuffleEnabled by QueueShuffle.enabled.collectAsStateWithLifecycle()
     var showAod by remember { mutableStateOf(false) }
-    var lastTouchMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    val lastTouchMsState = remember { mutableStateOf(System.currentTimeMillis()) }
+    var lastTouchMs by lastTouchMsState
+    LaunchedEffect(lastTouchMsState) { MainActivity.lastTouchMsState = lastTouchMsState }
     val aodTimeoutSeconds by AppSettings.aodTimeoutSeconds.collectAsStateWithLifecycle()
     val aodAllowedMode by AppSettings.aodAllowedMode.collectAsStateWithLifecycle()
     val aodMatchMainLyricsStyle by AppSettings.aodMatchMainLyricsStyle.collectAsStateWithLifecycle()
@@ -1270,12 +1280,22 @@ private fun BitChordApp(
         val window = (context as? android.app.Activity)?.window
         DisposableEffect(Unit) {
             window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            val controller = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, it.decorView) }
+            controller?.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            controller?.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                window?.attributes?.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
             val attrs = window?.attributes
             val originalBrightness = attrs?.screenBrightness ?: android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
             attrs?.screenBrightness = AppSettings.aodBrightness.value
             if (attrs != null) window.attributes = attrs
             onDispose {
                 window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                controller?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                    window?.attributes?.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+                }
                 val restore = window?.attributes
                 if (restore != null) {
                     restore.screenBrightness = originalBrightness
@@ -3116,6 +3136,7 @@ private fun BitChordApp(
                 // rather than on one of its spring's.
                 if (!AppSettings.reduceDynamicBlur.value && !playerLiveCanvas) playerBackdrop.capture()
             },
+            onImportLyrics = { lyricsPicker.launch(arrayOf("*/*")) },
             // Pushed over whatever page is under the player, so back from it
             // returns there.
             onOpenAlbum = { id ->
@@ -5106,6 +5127,14 @@ private fun BitChordApp(
                     {
                         songActions = null
                         showLyricsOffset = true
+                    }
+                } else {
+                    null
+                },
+                onPictureInPicture = if (fromPlayer && song.isVideo && AppSettings.pipEnabled.value) {
+                    {
+                        songActions = null
+                        try { (context as? android.app.Activity)?.enterPictureInPictureMode() } catch (_: Throwable) { }
                     }
                 } else {
                     null

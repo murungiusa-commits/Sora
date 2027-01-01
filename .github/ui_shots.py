@@ -326,7 +326,6 @@ if tap_text(["Library"], scrolls=0):
             dump("ui-video-player.xml")
             time.sleep(1)
             w, h = screen_size()
-            # Tap the picture to switch the borderless fade on, if it is not on.
             tap(w // 2, int(h * 0.28))
             time.sleep(5)
             shot("09-video-borderless.png")
@@ -387,16 +386,18 @@ for attempt in range(3):
         dismiss_dialogs()
         shot("12-video-playback.png")
         dump("ui-video-playback.xml")
-        w, h = screen_size()
-        tap(w - 80, 90)
-        time.sleep(2)
-        shot("aod-playing.png")
-        dump("ui-aod-playing.xml")
-        if tap_text(["Pause"], scrolls=0, wait=1.5):
-            time.sleep(1.5)
-            shot("aod-paused.png")
-            dump("ui-aod-paused.xml")
-        tap_text(["Exit"], scrolls=0, wait=1.5)
+        shot("aod-player.png")
+        dump("ui-aod-player.xml")
+        # Open AOD from the floating button on the player.
+        if tap_text(["Always on display"], scrolls=0, wait=2.0):
+            time.sleep(2)
+            shot("aod-playing.png")
+            dump("ui-aod-playing.xml")
+            if tap_text(["Pause"], scrolls=0, wait=1.5):
+                time.sleep(1.5)
+                shot("aod-paused.png")
+                dump("ui-aod-paused.xml")
+            tap_text(["Exit"], scrolls=0, wait=1.5)
         break
     time.sleep(2)
 
