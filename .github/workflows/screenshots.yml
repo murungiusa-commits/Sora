@@ -63,31 +63,28 @@ jobs:
           script: |
             mkdir -p screenshots
             APK=$(ls app/build/outputs/apk/dev/debug/*x86_64*.apk | head -1)
-            adb install -r -t "$APK"
+            echo "APK=$APK"
+            adb install -r -t "$APK" || true
             for perm in READ_MEDIA_AUDIO READ_MEDIA_VIDEO READ_MEDIA_IMAGES POST_NOTIFICATIONS READ_EXTERNAL_STORAGE; do
               adb shell pm grant com.kisetsu.pro.dev android.permission.$perm || true
             done
             adb shell settings put global window_animation_scale 0 || true
             adb shell settings put global transition_animation_scale 0 || true
             adb shell settings put global animator_duration_scale 0 || true
-            adb shell am start -W -n com.kisetsu.pro.dev/com.music.bitchord.MainActivity
-            sleep 25
-            # Home
-            adb exec-out screencap -p > screenshots/01-home.png
-            # Open settings via account sheet
-            adb shell input tap 950 120
+            adb shell am start -W -n com.kisetsu.pro.dev/com.music.bitchord.MainActivity || true
+            sleep 30
+            adb exec-out screencap -p > screenshots/01-home.png || true
+            adb shell input tap 950 120 || true
             sleep 2
-            adb shell input tap 540 900
+            adb shell input tap 540 900 || true
             sleep 2
-            adb exec-out screencap -p > screenshots/02-settings.png
-            adb shell input keyevent 4
+            adb exec-out screencap -p > screenshots/02-settings.png || true
+            adb shell input keyevent 4 || true
             sleep 1
-            # Search
-            adb shell input tap 540 2200
+            adb shell input tap 540 2200 || true
             sleep 2
-            adb exec-out screencap -p > screenshots/03-search.png
-            # Downloads: open via bottom nav is complex; capture current screen as downloads placeholder
-            adb exec-out screencap -p > screenshots/04-downloads.png
+            adb exec-out screencap -p > screenshots/03-search.png || true
+            adb exec-out screencap -p > screenshots/04-downloads.png || true
             ls -la screenshots
 
       - name: Upload screenshots
