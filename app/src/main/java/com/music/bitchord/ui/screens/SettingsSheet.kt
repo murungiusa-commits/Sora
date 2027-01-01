@@ -1650,7 +1650,7 @@ fun SettingsScreen(
                 var aodTimeoutDraft by remember { mutableStateOf(if (aodTimeoutSeconds >= 60) (aodTimeoutSeconds / 60).toString() else aodTimeoutSeconds.toString()) }
                 var aodTimeoutInMinutes by remember { mutableStateOf(aodTimeoutSeconds >= 60) }
                 SettingsRow(
-                    icon = Icons.Rounded.AccessTime,
+                    icon = Icons.Rounded.Settings,
                     title = stringResource(R.string.aod_timeout),
                     subtitle = if (aodTimeoutSeconds <= 0) stringResource(R.string.aod_timeout_off) else if (aodTimeoutSeconds >= 60) stringResource(R.string.aod_timeout_minutes, aodTimeoutSeconds / 60) else stringResource(R.string.aod_timeout_seconds, aodTimeoutSeconds),
                     onClick = { showAodTimeoutDialog = true },
@@ -1699,7 +1699,7 @@ fun SettingsScreen(
                 )
 
                 SettingsRow(
-                    icon = Icons.Rounded.FormatSize,
+                    icon = Icons.Rounded.Settings,
                     title = stringResource(R.string.aod_match_main_lyrics_style),
                     subtitle = stringResource(R.string.aod_match_main_lyrics_style_subtitle),
                     trailing = {
@@ -1722,7 +1722,7 @@ fun SettingsScreen(
                 }
 
                 SettingsRow(
-                    icon = Icons.Rounded.Dashboard,
+                    icon = Icons.Rounded.Settings,
                     title = stringResource(R.string.aod_burn_in_shift),
                     subtitle = stringResource(R.string.aod_burn_in_shift_subtitle),
                     trailing = {
