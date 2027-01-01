@@ -1039,6 +1039,9 @@ fun NowPlayingScreen(
     val fullScreenVideoHeavyFeatures by PlayerSettings.fullScreenVideoHeavyFeatures.collectAsStateWithLifecycle()
     val rawMiniLyricsPlacement by PlayerSettings.miniLyricsPlacement.collectAsStateWithLifecycle()
     val lyricsOffsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
+    LaunchedEffect(song.videoId) {
+        PlayerSettings.loadLyricsOffsetFor(song.videoId)
+    }
     // A lambda, not a value: read by the lyric strip and panel in scopes of
     // their own, so a tick recomposes them and not the player around them.
     val lyricsPlayhead = rememberLyricPlayhead(position)
@@ -2119,6 +2122,7 @@ fun NowPlayingScreen(
             LyricsOffsetSheet(
                 hazeState = playerHaze,
                 onDismiss = onDismissLyricsOffset,
+                videoId = song.videoId,
             )
         }
         lyricsShare?.let { request ->

@@ -378,7 +378,8 @@ interface PlayerSettingsSource {
     val versionAlignmentInProgress: StateFlow<Boolean>
 
     fun setLastPlayerScreen(value: LastPlayerScreen)
-    fun setLyricsOffsetMs(value: Int)
+    fun setLyricsOffsetMs(value: Int, videoId: String? = null)
+    fun loadLyricsOffsetFor(videoId: String)
     /** Stop Automix from the analysis panel. No-op on platforms without it. */
     fun setSmartFadeEnabled(value: Boolean) = Unit
     fun setAutomixPhraseBars(value: Int) = Unit

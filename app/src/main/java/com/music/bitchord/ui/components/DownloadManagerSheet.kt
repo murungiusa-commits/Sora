@@ -30,6 +30,8 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -287,7 +289,9 @@ fun DownloadManagerPage(
             DownloadManagerRow(
                 item = item,
                 onCancel = { Downloads.cancel(item.videoId) },
-                onRetry = { Downloads.enqueue(context, item.song, item.from) },
+                onPause = { Downloads.pause(item.videoId) },
+                onResume = { Downloads.resume(context, item.videoId) },
+                onRetry = { Downloads.retry(context, item.videoId) },
             )
         }
     }
@@ -298,6 +302,8 @@ fun DownloadManagerPage(
 private fun DownloadManagerRow(
     item: DownloadSession.Item,
     onCancel: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
     onRetry: () -> Unit,
 ) {
     val progress = item.progress
@@ -396,16 +402,23 @@ private fun DownloadManagerRow(
                 is DownloadProgress.Done -> RowStatus(stringResource(R.string.saved_to_bitchord_folder))
                 is DownloadProgress.Failed ->
                     RowStatus(progress.reason, MaterialTheme.colorScheme.error)
+                is DownloadProgress.Paused -> RowStatus(stringResource(R.string.paused))
             }
         }
         Spacer(Modifier.width(8.dp))
         // One control, and which one it is follows the row's state: a running
         // track can be stopped, a failed one can be asked for again, and a
         // finished one needs nothing at all.
-        when {
-            failed != null -> RowAction(Icons.Rounded.Refresh, stringResource(R.string.retry), onRetry)
-            !progress.settled -> RowAction(Icons.Rounded.Close, stringResource(R.string.cancel), onCancel)
-            else -> Spacer(Modifier.width(36.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            when {
+                failed != null -> RowAction(Icons.Rounded.Refresh, stringResource(R.string.retry), onRetry)
+                progress is DownloadProgress.Paused -> RowAction(Icons.Rounded.PlayArrow, stringResource(R.string.resume), onResume)
+                progress is DownloadProgress.Running || progress is DownloadProgress.Queued -> {
+                    RowAction(Icons.Rounded.Pause, stringResource(R.string.pause), onPause)
+                    RowAction(Icons.Rounded.Close, stringResource(R.string.cancel), onCancel)
+                }
+                else -> Spacer(Modifier.width(36.dp))
+            }
         }
     }
 }

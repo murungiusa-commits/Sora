@@ -684,6 +684,9 @@ object AppSettings {
     /** Positive values delay synced lyrics; negative values bring them forward. */
     val lyricsOffsetMs = MutableStateFlow(0)
 
+    /** Per-song lyrics timing offsets, keyed by video or track id. */
+    val lyricsOffsetBySong = MutableStateFlow<Map<String, Int>>(emptyMap())
+
     /** Shows translate/globe lyric action buttons in the lyrics view. */
     val showLyricsActions = MutableStateFlow(true)
 
@@ -816,6 +819,12 @@ object AppSettings {
 
     /** Show the video quality box in a music video's corner. */
     val showVideoQualityButton = MutableStateFlow(true)
+
+    /** Allow a playing video to enter picture-in-picture when the app goes to the background. */
+    val pipEnabled = MutableStateFlow(true)
+
+    /** Hide online results and searches; play only downloads. */
+    val offlineMode = MutableStateFlow(false)
 
     /** Tap a music video to switch between borderless fade and a framed card. */
     val videoTapTogglesBorderless = MutableStateFlow(true)
@@ -1421,6 +1430,7 @@ object AppSettings {
         progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, true)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
+        lyricsOffsetBySong.value = loadLyricsOffsetMap()
             .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
         showLyricsActions.value = prefs.getBoolean(KEY_SHOW_LYRICS_ACTIONS, true)
         inlineLyricsFontScale.value = prefs.getFloat(KEY_INLINE_LYRICS_FONT_SCALE, 1f)
@@ -1458,6 +1468,8 @@ object AppSettings {
         borderlessVideo.value = prefs.getBoolean(KEY_BORDERLESS_VIDEO, false)
         lowEndVideoMode.value = prefs.getBoolean(KEY_LOW_END_VIDEO_MODE, false)
         showVideoQualityButton.value = prefs.getBoolean(KEY_SHOW_VIDEO_QUALITY_BUTTON, true)
+        pipEnabled.value = prefs.getBoolean(KEY_PIP_ENABLED, true)
+        offlineMode.value = prefs.getBoolean(KEY_OFFLINE_MODE, false)
         videoTapTogglesBorderless.value = prefs.getBoolean(KEY_VIDEO_TAP_BORDERLESS, true)
         // Full-screen playlist artwork is the default. One-time upgrade so
         // installs that predate it don't stay on the old flat cover.
@@ -2265,11 +2277,41 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LYRICS_BLUR, value).apply()
     }
 
-    fun setLyricsOffsetMs(value: Int) {
+    fun setLyricsOffsetMs(value: Int, videoId: String? = null) {
         val normalized = value.coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
-        if (lyricsOffsetMs.value == normalized) return
+        if (videoId == null && lyricsOffsetMs.value == normalized) return
         lyricsOffsetMs.value = normalized
         prefs.edit().putInt(KEY_LYRICS_OFFSET_MS, normalized).apply()
+        if (videoId != null) {
+            val updated = lyricsOffsetBySong.value.toMutableMap()
+            updated[videoId] = normalized
+            lyricsOffsetBySong.value = updated
+            persistLyricsOffsetMap(updated)
+        }
+    }
+
+    fun lyricsOffsetFor(videoId: String): Int =
+        lyricsOffsetBySong.value[videoId] ?: lyricsOffsetMs.value
+
+    fun loadLyricsOffsetFor(videoId: String) {
+        lyricsOffsetMs.value = lyricsOffsetBySong.value[videoId] ?: 0
+    }
+
+    private fun loadLyricsOffsetMap(): Map<String, Int> {
+        val raw = prefs.getString(KEY_LYRICS_OFFSET_BY_SONG, null) ?: return emptyMap()
+        return try {
+            raw.split(";").mapNotNull { part ->
+                val bits = part.split(",", limit = 2)
+                if (bits.size == 2) bits[0] to bits[1].toInt() else null
+            }.toMap()
+        } catch (e: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun persistLyricsOffsetMap(map: Map<String, Int>) {
+        val raw = map.entries.joinToString(";") { "${it.key},${it.value}" }
+        prefs.edit().putString(KEY_LYRICS_OFFSET_BY_SONG, raw).apply()
     }
 
     fun setShowLyricsActions(value: Boolean) {
@@ -2487,6 +2529,16 @@ object AppSettings {
     fun setShowVideoQualityButton(value: Boolean) {
         showVideoQualityButton.value = value
         prefs.edit().putBoolean(KEY_SHOW_VIDEO_QUALITY_BUTTON, value).apply()
+    }
+
+    fun setPipEnabled(value: Boolean) {
+        pipEnabled.value = value
+        prefs.edit().putBoolean(KEY_PIP_ENABLED, value).apply()
+    }
+
+    fun setOfflineMode(value: Boolean) {
+        offlineMode.value = value
+        prefs.edit().putBoolean(KEY_OFFLINE_MODE, value).apply()
     }
 
     fun setVideoTapTogglesBorderless(value: Boolean) {
@@ -3142,6 +3194,8 @@ object AppSettings {
     private const val KEY_BORDERLESS_VIDEO = "borderless_video"
     private const val KEY_LOW_END_VIDEO_MODE = "low_end_video_mode"
     private const val KEY_SHOW_VIDEO_QUALITY_BUTTON = "show_video_quality_button"
+    private const val KEY_PIP_ENABLED = "pip_enabled"
+    private const val KEY_OFFLINE_MODE = "offline_mode"
     private const val KEY_VIDEO_TAP_BORDERLESS = "video_tap_borderless"
     private const val MIN_INLINE_LYRICS_FONT_SCALE = 0.8f
     private const val MAX_INLINE_LYRICS_FONT_SCALE = 1.8f
@@ -3231,6 +3285,7 @@ object AppSettings {
     private const val KEY_PROGRESSIVE_BLUR = "progressive_blur"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
     private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"
+    private const val KEY_LYRICS_OFFSET_BY_SONG = "lyrics_offset_by_song"
     private const val KEY_SHOW_LYRICS_ACTIONS = "show_lyrics_actions"
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"

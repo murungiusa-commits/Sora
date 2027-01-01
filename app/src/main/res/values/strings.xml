@@ -1625,4 +1625,12 @@
     <string name="local_loudness_normalization_subtitle">Normalize local files and downloads using loudness measured on this device</string>
     <string name="low_end_video_mode">Low-end video mode</string>
     <string name="low_end_video_mode_subtitle">Caps video at 360p and 30 fps, and turns off blur and animated backgrounds while a video plays</string>
+    <string name="pip_title">Picture-in-picture</string>
+    <string name="pip_subtitle">Keep watching a video in a small window when you leave the app</string>
+    <string name="offline_mode_title">Offline mode</string>
+    <string name="offline_mode_subtitle">Hide online results and searches; play only downloads</string>
+    <string name="offline_mode_notice">Offline mode is on. Showing downloads only.</string>
+    <string name="paused">Paused</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
 </resources>

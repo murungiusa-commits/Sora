@@ -152,7 +152,10 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val versionAlignmentInProgress get() = AppSettings.versionAlignmentInProgress
 
         override fun setLastPlayerScreen(value: LastPlayerScreen) = AppSettings.setLastPlayerScreen(value)
-        override fun setLyricsOffsetMs(value: Int) = AppSettings.setLyricsOffsetMs(value)
+        override fun setLyricsOffsetMs(value: Int, videoId: String?) =
+            AppSettings.setLyricsOffsetMs(value, videoId)
+
+        override fun loadLyricsOffsetFor(videoId: String) = AppSettings.loadLyricsOffsetFor(videoId)
         override fun setSmartFadeEnabled(value: Boolean) = AppSettings.setSmartFadeEnabled(value)
         override fun setAutomixPhraseBars(value: Int) = AppSettings.setAutomixPhraseBars(value)
         override fun setAutomixOverlapScale(value: Float) = AppSettings.setAutomixOverlapScale(value)

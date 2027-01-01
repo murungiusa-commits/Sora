@@ -2544,6 +2544,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * a blank placeholder.
      */
     fun searchFor(term: String) {
+        if (AppSettings.offlineMode.value && _searchSource.value != SearchSource.LIBRARY) {
+            _searchSource.value = SearchSource.LIBRARY
+        }
         _query.value = term
         searchSubmitted = true
         _suggestions.value = emptyList()

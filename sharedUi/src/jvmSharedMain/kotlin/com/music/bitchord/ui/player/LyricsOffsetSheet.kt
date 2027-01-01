@@ -75,6 +75,7 @@ private const val DismissDragFraction = 0.25f
 internal fun LyricsOffsetSheet(
     hazeState: HazeState,
     onDismiss: () -> Unit,
+    videoId: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val offsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
@@ -205,11 +206,11 @@ internal fun LyricsOffsetSheet(
                             enabled = offsetMs > MIN_LYRICS_OFFSET_MS,
                         ) {
                             haptics.play(Haptic.Select)
-                            PlayerSettings.setLyricsOffsetMs(offsetMs - StepMs)
+                            PlayerSettings.setLyricsOffsetMs(offsetMs - StepMs, videoId)
                         }
                         ThinSlider(
                             value = offsetToFraction(offsetMs),
-                            onValueChange = { PlayerSettings.setLyricsOffsetMs(fractionToOffset(it)) },
+                            onValueChange = { PlayerSettings.setLyricsOffsetMs(fractionToOffset(it), videoId) },
                             idleHeight = 6.dp,
                             activeHeight = 10.dp,
                             modifier = Modifier.weight(1f),
@@ -220,7 +221,7 @@ internal fun LyricsOffsetSheet(
                             enabled = offsetMs < MAX_LYRICS_OFFSET_MS,
                         ) {
                             haptics.play(Haptic.Select)
-                            PlayerSettings.setLyricsOffsetMs(offsetMs + StepMs)
+                            PlayerSettings.setLyricsOffsetMs(offsetMs + StepMs, videoId)
                         }
                     }
                 }
@@ -234,7 +235,7 @@ internal fun LyricsOffsetSheet(
                         .clip(CircleShape)
                         .clickable(enabled = offsetMs != 0) {
                             haptics.play(Haptic.Tap)
-                            PlayerSettings.setLyricsOffsetMs(0)
+                            PlayerSettings.setLyricsOffsetMs(0, videoId)
                         }
                         .padding(horizontal = 18.dp, vertical = 9.dp),
                 )

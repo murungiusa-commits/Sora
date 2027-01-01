@@ -61,6 +61,9 @@ sealed interface DownloadState {
     /** [fraction] is 0f until the length is known, which is the first thing asked for. */
     data class Running(val fraction: Float) : DownloadState
 
+    /** Stopped by the user; can be resumed. */
+    data object Paused : DownloadState
+
     data class Failed(val reason: String) : DownloadState
 }
 
@@ -182,6 +185,9 @@ object Downloads {
     /** Waiting, in the order asked for. Guarded by [lock]. */
     private val pending = LinkedHashMap<String, Song>()
 
+    /** All songs currently tracked by the download manager, keyed by video id. */
+    private val songs = LinkedHashMap<String, Song>()
+
     /** Taken off the queue but not yet finished. Kept so an interrupted run resumes. Guarded by [lock]. */
     private val inflight = LinkedHashMap<String, Song>()
 
@@ -277,6 +283,7 @@ object Downloads {
         synchronized(lock) {
             if (id in pending || id in running || id in inflight) return
             pending[id] = song
+            songs[id] = song
         }
         _active.update { it + (id to DownloadState.Queued) }
         persistQueue()
@@ -344,6 +351,53 @@ object Downloads {
         // check on, so it leaves the manager rather than sitting in it as a
         // permanent "cancelled" row.
         DownloadSession.forget(videoId)
+    }
+
+    /** Pause a single download; it can be resumed later. */
+    fun pause(videoId: String) {
+        val job = synchronized(lock) {
+            pending.remove(videoId)
+            inflight.remove(videoId)
+            if (videoId !in running) return@synchronized null
+            running.remove(videoId)
+        }
+        job?.cancel()
+        _active.update { it + (videoId to DownloadState.Paused) }
+        DownloadSession.paused(videoId)
+        persistQueue()
+    }
+
+    /** Retry a failed download. */
+    fun retry(context: Context, videoId: String) {
+        val song = synchronized(lock) { songs[videoId] } ?: return
+        synchronized(lock) {
+            pending.remove(videoId)
+            if (videoId in running || videoId in inflight) return
+            pending[videoId] = song
+        }
+        _active.update { it + (videoId to DownloadState.Queued) }
+        DownloadSession.queued(song, null)
+        persistQueue()
+        val app = context.applicationContext
+        runCatching {
+            ContextCompat.startForegroundService(app, Intent(app, DownloadService::class.java))
+        }
+    }
+
+    /** Resume a paused download. */
+    fun resume(context: Context, videoId: String) {
+        val song = synchronized(lock) { songs[videoId] } ?: return
+        synchronized(lock) {
+            if (videoId in pending || videoId in running || videoId in inflight) return
+            pending[videoId] = song
+        }
+        _active.update { it + (videoId to DownloadState.Queued) }
+        DownloadSession.queued(song, null)
+        persistQueue()
+        val app = context.applicationContext
+        runCatching {
+            ContextCompat.startForegroundService(app, Intent(app, DownloadService::class.java))
+        }
     }
 
     /**

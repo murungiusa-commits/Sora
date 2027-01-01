@@ -458,6 +458,10 @@ internal fun inPageOrder(shown: List<String>, page: List<String>): Boolean {
 
 class MainActivity : AppCompatActivity() {
     companion object {
+        /** Whether a video is currently playing and PiP is allowed. */
+        @Volatile
+        var pipCandidate: Boolean = false
+
         const val ACTION_OPEN_LIGHTNING = "com.music.bitchord.action.OPEN_LIGHTNING"
         val openLightning = kotlinx.coroutines.flow.MutableStateFlow(false)
 
@@ -466,6 +470,15 @@ class MainActivity : AppCompatActivity() {
             if (incoming.action == ACTION_OPEN_LIGHTNING || incoming.data?.scheme == "barrmusic" && incoming.data?.host == "lightning") {
                 openLightning.value = true
             }
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+            pipCandidate
+        ) {
+            try { enterPictureInPictureMode() } catch (_: Throwable) { }
         }
     }
 
@@ -1236,6 +1249,9 @@ private fun BitChordApp(
     }
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
+    LaunchedEffect(AppSettings.pipEnabled.value, player.isPlaying, player.song?.videoId) {
+        pipCandidate = AppSettings.pipEnabled.value && player.isPlaying && player.song?.isVideo == true
+    }
     LaunchedEffect(player.song) {
         if (player.song != null) miniPlayerDismissed = false
     }

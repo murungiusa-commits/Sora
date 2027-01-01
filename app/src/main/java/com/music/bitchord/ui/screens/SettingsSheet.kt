@@ -293,6 +293,8 @@ fun SettingsScreen(
     val borderlessVideo by AppSettings.borderlessVideo.collectAsStateWithLifecycle()
     val lowEndVideoMode by AppSettings.lowEndVideoMode.collectAsStateWithLifecycle()
     val showVideoQualityButton by AppSettings.showVideoQualityButton.collectAsStateWithLifecycle()
+    val pipEnabled by AppSettings.pipEnabled.collectAsStateWithLifecycle()
+    val offlineMode by AppSettings.offlineMode.collectAsStateWithLifecycle()
     val videoTapTogglesBorderless by AppSettings.videoTapTogglesBorderless.collectAsStateWithLifecycle()
     val showMusicVideoPicture by AppSettings.showMusicVideoPicture.collectAsStateWithLifecycle()
     val fullBleedDetailArtwork by AppSettings.fullBleedDetailArtwork.collectAsStateWithLifecycle()
@@ -1564,6 +1566,36 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setShowVideoQualityButton(!showVideoQualityButton) },
+                )
+            }
+            val pipTitle = stringResource(R.string.pip_title)
+            row(pipTitle, "picture", "in", "picture", "pip") {
+                SettingsRow(
+                    icon = SfIcons.Fullscreen,
+                    title = pipTitle,
+                    subtitle = stringResource(R.string.pip_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = pipEnabled,
+                            onCheckedChange = AppSettings::setPipEnabled,
+                        )
+                    },
+                    onClick = { AppSettings.setPipEnabled(!pipEnabled) },
+                )
+            }
+            val offlineTitle = stringResource(R.string.offline_mode_title)
+            row(offlineTitle, "offline", "mode", "downloads") {
+                SettingsRow(
+                    icon = SfIcons.Fullscreen,
+                    title = offlineTitle,
+                    subtitle = if (offlineMode) stringResource(R.string.offline_mode_notice) else stringResource(R.string.offline_mode_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = offlineMode,
+                            onCheckedChange = AppSettings::setOfflineMode,
+                        )
+                    },
+                    onClick = { AppSettings.setOfflineMode(!offlineMode) },
                 )
             }
             // Listed at every width: the page itself keeps the framed sleeve
