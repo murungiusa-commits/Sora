@@ -139,7 +139,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.2.137"
+          TAG="v1.2.138"
           APK=$(ls app/build/outputs/apk/prod/release/*armeabi-v7a*.apk | head -1)
           ASSET="sora-$TAG-armeabi-v7a.apk"
           cp "$APK" "$RUNNER_TEMP/$ASSET"
@@ -150,7 +150,7 @@ jobs:
               --repo "${{ github.repository }}" \
               --target "${{ github.sha }}" \
               --title "Sora $TAG (armeabi-v7a)" \
-              --notes "What's new in v1.2.137: seamless video quality switching without reload; downloads show video and audio counts; autoplay restores similar tracks to queue; screenshot workflow; review fixes."
+              --notes "What's new in v1.2.138: picture-in-picture for videos; pause, resume, retry and cancel in the download queue; per-song lyrics timing offset remembered by song; offline mode toggle that hides online results and plays only downloads."
           fi
 
       # Tests run after the APK is built and uploaded, so a known failing test
