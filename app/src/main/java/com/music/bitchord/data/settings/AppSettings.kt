@@ -155,6 +155,9 @@ enum class ThemeMode(val label: String) {
  */
 enum class AppFont { DEFAULT, LEGACY }
 
+/** When automatic always on display may start. */
+enum class AodAllowedMode { PLAYING_ONLY, ANY_TIME }
+
 /**
  * Which of the equaliser's two tabs is driving the sound.
  *
@@ -695,6 +698,21 @@ object AppSettings {
 
     /** Show the current lyric line large on the lock screen. */
     val lockScreenLyrics = MutableStateFlow(true)
+
+    /** Seconds of inactivity before automatic always on display. 0 means never. */
+    val aodTimeoutSeconds = MutableStateFlow(0)
+
+    /** When automatic always on display is allowed. */
+    val aodAllowedMode = MutableStateFlow(AodAllowedMode.PLAYING_ONLY)
+
+    /** Reuse the main lyrics effects on always on display. */
+    val aodMatchMainLyricsStyle = MutableStateFlow(true)
+
+    /** Brightness used by always on display (0..1). */
+    val aodBrightness = MutableStateFlow(0.15f)
+
+    /** Shift the AOD content to reduce burn-in. */
+    val aodBurnInShift = MutableStateFlow(true)
 
     /** Shows translate/globe lyric action buttons in the lyrics view. */
     val showLyricsActions = MutableStateFlow(true)
@@ -1443,6 +1461,11 @@ object AppSettings {
         resumePositions.value = loadResumePositionsMap()
         resumeLongAudio.value = prefs.getBoolean(KEY_RESUME_LONG_AUDIO, true)
         lockScreenLyrics.value = prefs.getBoolean(KEY_LOCK_SCREEN_LYRICS, true)
+        aodTimeoutSeconds.value = prefs.getInt(KEY_AOD_TIMEOUT_SECONDS, 0)
+        aodAllowedMode.value = runCatching { AodAllowedMode.valueOf(prefs.getString(KEY_AOD_ALLOWED_MODE, AodAllowedMode.PLAYING_ONLY.name).orEmpty()) }.getOrDefault(AodAllowedMode.PLAYING_ONLY)
+        aodMatchMainLyricsStyle.value = prefs.getBoolean(KEY_AOD_MATCH_MAIN_LYRICS_STYLE, true)
+        aodBrightness.value = prefs.getFloat(KEY_AOD_BRIGHTNESS, 0.15f).coerceIn(0.05f, 1f)
+        aodBurnInShift.value = prefs.getBoolean(KEY_AOD_BURN_IN_SHIFT, true)
         showLyricsActions.value = prefs.getBoolean(KEY_SHOW_LYRICS_ACTIONS, true)
         inlineLyricsFontScale.value = prefs.getFloat(KEY_INLINE_LYRICS_FONT_SCALE, 1f)
             .coerceIn(MIN_INLINE_LYRICS_FONT_SCALE, MAX_INLINE_LYRICS_FONT_SCALE)
@@ -2347,6 +2370,32 @@ object AppSettings {
         if (!value) {
             // Remove the large lyric notification when turned off.
         }
+    }
+
+    fun setAodTimeoutSeconds(value: Int) {
+        aodTimeoutSeconds.value = value.coerceAtLeast(0)
+        prefs.edit().putInt(KEY_AOD_TIMEOUT_SECONDS, aodTimeoutSeconds.value).apply()
+    }
+
+    fun setAodAllowedMode(value: AodAllowedMode) {
+        aodAllowedMode.value = value
+        prefs.edit().putString(KEY_AOD_ALLOWED_MODE, value.name).apply()
+    }
+
+    fun setAodMatchMainLyricsStyle(value: Boolean) {
+        aodMatchMainLyricsStyle.value = value
+        prefs.edit().putBoolean(KEY_AOD_MATCH_MAIN_LYRICS_STYLE, value).apply()
+    }
+
+    fun setAodBrightness(value: Float) {
+        val clamped = value.coerceIn(0.05f, 1f)
+        aodBrightness.value = clamped
+        prefs.edit().putFloat(KEY_AOD_BRIGHTNESS, clamped).apply()
+    }
+
+    fun setAodBurnInShift(value: Boolean) {
+        aodBurnInShift.value = value
+        prefs.edit().putBoolean(KEY_AOD_BURN_IN_SHIFT, value).apply()
     }
 
     private fun loadResumePositionsMap(): Map<String, Long> {
@@ -3336,6 +3385,11 @@ object AppSettings {
     private const val KEY_RESUME_POSITIONS = "resume_positions"
     private const val KEY_RESUME_LONG_AUDIO = "resume_long_audio"
     private const val KEY_LOCK_SCREEN_LYRICS = "lock_screen_lyrics"
+    private const val KEY_AOD_TIMEOUT_SECONDS = "aod_timeout_seconds"
+    private const val KEY_AOD_ALLOWED_MODE = "aod_allowed_mode"
+    private const val KEY_AOD_MATCH_MAIN_LYRICS_STYLE = "aod_match_main_lyrics_style"
+    private const val KEY_AOD_BRIGHTNESS = "aod_brightness"
+    private const val KEY_AOD_BURN_IN_SHIFT = "aod_burn_in_shift"
     private const val KEY_SHOW_LYRICS_ACTIONS = "show_lyrics_actions"
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"

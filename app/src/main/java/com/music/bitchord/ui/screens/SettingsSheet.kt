@@ -97,6 +97,9 @@ import androidx.compose.material3.SliderDefaults
 import com.music.bitchord.ui.components.IosSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -299,6 +302,11 @@ fun SettingsScreen(
     val offlineMode by AppSettings.offlineMode.collectAsStateWithLifecycle()
     val resumeLongAudio by AppSettings.resumeLongAudio.collectAsStateWithLifecycle()
     val lockScreenLyrics by AppSettings.lockScreenLyrics.collectAsStateWithLifecycle()
+    val aodTimeoutSeconds by AppSettings.aodTimeoutSeconds.collectAsStateWithLifecycle()
+    val aodAllowedMode by AppSettings.aodAllowedMode.collectAsStateWithLifecycle()
+    val aodMatchMainLyricsStyle by AppSettings.aodMatchMainLyricsStyle.collectAsStateWithLifecycle()
+    val aodBrightness by AppSettings.aodBrightness.collectAsStateWithLifecycle()
+    val aodBurnInShift by AppSettings.aodBurnInShift.collectAsStateWithLifecycle()
     val videoTapTogglesBorderless by AppSettings.videoTapTogglesBorderless.collectAsStateWithLifecycle()
     val showMusicVideoPicture by AppSettings.showMusicVideoPicture.collectAsStateWithLifecycle()
     val fullBleedDetailArtwork by AppSettings.fullBleedDetailArtwork.collectAsStateWithLifecycle()
@@ -1630,6 +1638,99 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setLockScreenLyrics(!lockScreenLyrics) },
+                )
+            }
+
+            // Always on display section.
+            val aodSectionTitle = stringResource(R.string.aod_section_title)
+            row(aodSectionTitle, "always", "on", "display", "aod") {
+                // Timeout picker trigger.
+                var showAodTimeoutDialog by remember { mutableStateOf(false) }
+                var aodTimeoutDraft by remember { mutableStateOf(if (aodTimeoutSeconds >= 60) (aodTimeoutSeconds / 60).toString() else aodTimeoutSeconds.toString()) }
+                var aodTimeoutInMinutes by remember { mutableStateOf(aodTimeoutSeconds >= 60) }
+                SettingsRow(
+                    icon = Icons.Rounded.Timer,
+                    title = stringResource(R.string.aod_timeout),
+                    subtitle = if (aodTimeoutSeconds <= 0) stringResource(R.string.aod_timeout_off) else if (aodTimeoutSeconds >= 60) stringResource(R.string.aod_timeout_minutes, aodTimeoutSeconds / 60) else stringResource(R.string.aod_timeout_seconds, aodTimeoutSeconds),
+                    onClick = { showAodTimeoutDialog = true },
+                )
+                if (showAodTimeoutDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showAodTimeoutDialog = false },
+                        title = { Text(stringResource(R.string.aod_timeout)) },
+                        text = {
+                            Column {
+                                TextField(
+                                    value = aodTimeoutDraft,
+                                    onValueChange = { aodTimeoutDraft = it.filter { c -> c.isDigit() } },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    singleLine = true,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(onClick = { aodTimeoutInMinutes = false }) { Text("Seconds") }
+                                    TextButton(onClick = { aodTimeoutInMinutes = true }) { Text("Minutes") }
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                val v = aodTimeoutDraft.toIntOrNull() ?: 0
+                                val secs = if (aodTimeoutInMinutes) v * 60 else v
+                                AppSettings.setAodTimeoutSeconds(secs)
+                                showAodTimeoutDialog = false
+                            }) { Text("OK") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showAodTimeoutDialog = false }) { Text("Cancel") }
+                        },
+                    )
+                }
+
+                SettingsRow(
+                    icon = Icons.Rounded.PlayCircle,
+                    title = stringResource(R.string.aod_allowed_mode),
+                    subtitle = if (aodAllowedMode == AodAllowedMode.PLAYING_ONLY) stringResource(R.string.aod_allowed_mode_playing) else stringResource(R.string.aod_allowed_mode_any),
+                    onClick = {
+                        AppSettings.setAodAllowedMode(
+                            if (aodAllowedMode == AodAllowedMode.PLAYING_ONLY) AodAllowedMode.ANY_TIME else AodAllowedMode.PLAYING_ONLY
+                        )
+                    },
+                )
+
+                SettingsRow(
+                    icon = Icons.Rounded.TextFields,
+                    title = stringResource(R.string.aod_match_main_lyrics_style),
+                    subtitle = stringResource(R.string.aod_match_main_lyrics_style_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = aodMatchMainLyricsStyle,
+                            onCheckedChange = AppSettings::setAodMatchMainLyricsStyle,
+                        )
+                    },
+                    onClick = { AppSettings.setAodMatchMainLyricsStyle(!aodMatchMainLyricsStyle) },
+                )
+
+                // Brightness slider row.
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text(stringResource(R.string.aod_brightness), style = MaterialTheme.typography.bodyLarge)
+                    Slider(
+                        value = aodBrightness,
+                        onValueChange = AppSettings::setAodBrightness,
+                        valueRange = 0.05f..1f,
+                    )
+                }
+
+                SettingsRow(
+                    icon = Icons.Rounded.GridView,
+                    title = stringResource(R.string.aod_burn_in_shift),
+                    subtitle = stringResource(R.string.aod_burn_in_shift_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = aodBurnInShift,
+                            onCheckedChange = AppSettings::setAodBurnInShift,
+                        )
+                    },
+                    onClick = { AppSettings.setAodBurnInShift(!aodBurnInShift) },
                 )
             }
             // Listed at every width: the page itself keeps the framed sleeve

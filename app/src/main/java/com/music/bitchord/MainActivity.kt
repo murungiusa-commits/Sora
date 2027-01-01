@@ -1250,6 +1250,95 @@ private fun BitChordApp(
     }
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
+    var showAod by remember { mutableStateOf(false) }
+    var lastTouchMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    val aodTimeoutSeconds by AppSettings.aodTimeoutSeconds.collectAsStateWithLifecycle()
+    val aodAllowedMode by AppSettings.aodAllowedMode.collectAsStateWithLifecycle()
+    val aodMatchMainLyricsStyle by AppSettings.aodMatchMainLyricsStyle.collectAsStateWithLifecycle()
+    val aodBurnInShift by AppSettings.aodBurnInShift.collectAsStateWithLifecycle()
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val previous = view.onTouchListener
+        view.setOnTouchListener { _, _ ->
+            lastTouchMs = System.currentTimeMillis()
+            false
+        }
+        onDispose { view.setOnTouchListener(previous) }
+    }
+    if (showAod) {
+        val window = (context as? android.app.Activity)?.window
+        DisposableEffect(Unit) {
+            window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            val attrs = window?.attributes
+            val originalBrightness = attrs?.screenBrightness ?: android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            attrs?.screenBrightness = AppSettings.aodBrightness.value
+            if (attrs != null) window.attributes = attrs
+            onDispose {
+                window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                val restore = window?.attributes
+                if (restore != null) {
+                    restore.screenBrightness = originalBrightness
+                    window.attributes = restore
+                }
+            }
+        }
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showAod = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            com.music.bitchord.ui.aod.AodScreen(
+                song = player.song,
+                isPlaying = player.isPlaying,
+                position = player.position,
+                lyrics = lyrics,
+                durationMs = player.durationMs,
+                onPlayPause = { controller?.let { if (player.isPlaying) it.pause() else it.play() } },
+                onNext = { controller?.seekToNextMediaItem() },
+                onPrevious = { controller?.seekToPreviousMediaItem() },
+                onToggleShuffle = { controller?.toggleShuffle() },
+                onToggleLike = { player.song?.let { toggleLikeOf(it) } },
+                onSeek = { ms -> controller?.seekTo(ms) },
+                onExit = { showAod = false },
+                burnInShift = aodBurnInShift,
+            )
+        }
+    }
+    // Floating AOD button when player is open.
+    if (showNowPlaying && !showAod) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopEnd,
+        ) {
+            IconButton(onClick = { showAod = true }) {
+                Text("AOD", color = Color.White)
+            }
+        }
+    }
+    LaunchedEffect(showAod, appForeground, player.isPlaying, aodTimeoutSeconds, aodAllowedMode, lastTouchMs) {
+        if (showAod) return@LaunchedEffect
+        while (true) {
+            delay(1000)
+            val elapsed = System.currentTimeMillis() - lastTouchMs
+            val allowed = com.music.bitchord.ui.aod.AodTimeout.shouldTrigger(
+                timeoutSeconds = aodTimeoutSeconds,
+                allowedMode = aodAllowedMode,
+                isForeground = appForeground,
+                isPlaying = player.isPlaying,
+                elapsedSinceLastTouchMs = elapsed,
+            )
+            if (allowed) {
+                showAod = true
+                break
+            }
+        }
+    }
+    // Exit AOD after music pauses for 3 minutes.
+    LaunchedEffect(showAod, player.isPlaying) {
+        if (!showAod) return@LaunchedEffect
+        if (player.isPlaying) return@LaunchedEffect
+        delay(180_000)
+        showAod = false
+    }
     LaunchedEffect(AppSettings.pipEnabled.value, player.isPlaying, player.song?.videoId) {
         MainActivity.pipCandidate = AppSettings.pipEnabled.value && player.isPlaying && player.song?.isVideo == true
     }

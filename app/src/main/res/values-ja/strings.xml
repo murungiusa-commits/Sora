@@ -1736,4 +1736,17 @@
     <string name="resume_long_audio_subtitle">Continue podcasts and audiobooks where you stopped</string>
     <string name="lock_screen_lyrics_title">Lock screen lyrics</string>
     <string name="lock_screen_lyrics_subtitle">Show the current lyric line large on the lock screen</string>
+    <string name="aod_section_title">Always on display</string>
+    <string name="aod_timeout">AOD timeout</string>
+    <string name="aod_timeout_off">Off</string>
+    <string name="aod_timeout_seconds">%d seconds</string>
+    <string name="aod_timeout_minutes">%d minutes</string>
+    <string name="aod_allowed_mode">Allow automatic AOD</string>
+    <string name="aod_allowed_mode_playing">Only while playing</string>
+    <string name="aod_allowed_mode_any">Any time in the app</string>
+    <string name="aod_match_main_lyrics_style">Match main lyrics style</string>
+    <string name="aod_match_main_lyrics_style_subtitle">Use the same font, colours and effects as the main lyrics</string>
+    <string name="aod_brightness">AOD brightness</string>
+    <string name="aod_burn_in_shift">Burn-in shift</string>
+    <string name="aod_burn_in_shift_subtitle">Move the lyric and clock slightly every minute</string>
 </resources>
