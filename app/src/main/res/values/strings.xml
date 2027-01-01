@@ -1631,6 +1631,5 @@
     <string name="offline_mode_subtitle">Hide online results and searches; play only downloads</string>
     <string name="offline_mode_notice">Offline mode is on. Showing downloads only.</string>
     <string name="paused">Paused</string>
-    <string name="pause">Pause</string>
     <string name="resume">Resume</string>
 </resources>
