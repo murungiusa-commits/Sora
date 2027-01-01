@@ -111,7 +111,7 @@ jobs:
               /tmp/SoraTest.mp4 && ls -lh /tmp/SoraTest.mp4
             for name in SoraTest SoraNoLyrics SoraLong; do
               ffmpeg -y -loglevel error -f lavfi -i anullsrc=r=44100:cl=stereo \
-                -t 60 -q:a 4 -acodec libmp3lame /tmp/$name.mp3 && ls -lh /tmp/$name.mp3
+                -t 60 -c:a aac -b:a 128k /tmp/$name.m4a && ls -lh /tmp/$name.m4a
             done
             printf '%s\n' '[00:00.00] First normal lyric line' '[00:05.00] Second line for the player' '[00:10.00] A third synced line' > /tmp/SoraTest.lrc
             printf '%s\n' '[00:00.00] This is a very long lyric line that should wrap onto a second line in the always on display view for testing' '[00:05.00] Short line after the long one' > /tmp/SoraLong.lrc
@@ -130,17 +130,17 @@ jobs:
           # for playing, paused, no-lyrics and long-line states.
           adb shell mkdir -p /sdcard/Music || true
           for name in SoraTest SoraNoLyrics SoraLong; do
-            if [ -f /tmp/$name.mp3 ]; then
-              adb push /tmp/$name.mp3 /sdcard/Music/$name.mp3 || true
+            if [ -f /tmp/$name.m4a ]; then
+              adb push /tmp/$name.m4a /sdcard/Music/$name.m4a || true
               if [ -f /tmp/$name.lrc ]; then adb push /tmp/$name.lrc /sdcard/Music/$name.lrc || true; fi
-              adb shell touch /storage/emulated/0/Music/$name.mp3 /storage/emulated/0/Music/$name.lrc 2>/dev/null || true
-              adb shell am broadcast --receiver-include-background -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///storage/emulated/0/Music/$name.mp3 || true
+              adb shell touch /storage/emulated/0/Music/$name.m4a /storage/emulated/0/Music/$name.lrc 2>/dev/null || true
+              adb shell am broadcast --receiver-include-background -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///storage/emulated/0/Music/$name.m4a || true
             fi
           done
           adb shell am broadcast -a android.intent.action.MEDIA_MOUNTED -d file:///storage/emulated/0/ -p com.android.providers.media || true
-          adb shell cmd media_scanner scan-file /storage/emulated/0/Music/SoraTest.mp3 2>/dev/null || true
-          adb shell cmd media_scanner scan-file /storage/emulated/0/Music/SoraNoLyrics.mp3 2>/dev/null || true
-          adb shell cmd media_scanner scan-file /storage/emulated/0/Music/SoraLong.mp3 2>/dev/null || true
+          adb shell cmd media_scanner scan-file /storage/emulated/0/Music/SoraTest.m4a 2>/dev/null || true
+          adb shell cmd media_scanner scan-file /storage/emulated/0/Music/SoraNoLyrics.m4a 2>/dev/null || true
+          adb shell cmd media_scanner scan-file /storage/emulated/0/Music/SoraLong.m4a 2>/dev/null || true
           adb shell content call --uri content://media/ --method scan_volume --arg external_primary || true
           sleep 20
           # Skip onboarding: mark the welcome pages complete in the app's own
