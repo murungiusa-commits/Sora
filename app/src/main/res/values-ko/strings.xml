@@ -1606,4 +1606,6 @@
     <string name="select">Select</string>
     <string name="resume_long_audio_title">Resume long audio</string>
     <string name="resume_long_audio_subtitle">Continue podcasts and audiobooks where you stopped</string>
+    <string name="lock_screen_lyrics_title">Lock screen lyrics</string>
+    <string name="lock_screen_lyrics_subtitle">Show the current lyric line large on the lock screen</string>
 </resources>

@@ -693,6 +693,9 @@ object AppSettings {
     /** Resume long audio where it was stopped. */
     val resumeLongAudio = MutableStateFlow(true)
 
+    /** Show the current lyric line large on the lock screen. */
+    val lockScreenLyrics = MutableStateFlow(true)
+
     /** Shows translate/globe lyric action buttons in the lyrics view. */
     val showLyricsActions = MutableStateFlow(true)
 
@@ -1439,6 +1442,7 @@ object AppSettings {
         lyricsOffsetBySong.value = loadLyricsOffsetMap()
         resumePositions.value = loadResumePositionsMap()
         resumeLongAudio.value = prefs.getBoolean(KEY_RESUME_LONG_AUDIO, true)
+        lockScreenLyrics.value = prefs.getBoolean(KEY_LOCK_SCREEN_LYRICS, true)
         showLyricsActions.value = prefs.getBoolean(KEY_SHOW_LYRICS_ACTIONS, true)
         inlineLyricsFontScale.value = prefs.getFloat(KEY_INLINE_LYRICS_FONT_SCALE, 1f)
             .coerceIn(MIN_INLINE_LYRICS_FONT_SCALE, MAX_INLINE_LYRICS_FONT_SCALE)
@@ -2335,6 +2339,14 @@ object AppSettings {
     fun setResumeLongAudio(value: Boolean) {
         resumeLongAudio.value = value
         prefs.edit().putBoolean(KEY_RESUME_LONG_AUDIO, value).apply()
+    }
+
+    fun setLockScreenLyrics(value: Boolean) {
+        lockScreenLyrics.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_LYRICS, value).apply()
+        if (!value) {
+            // Remove the large lyric notification when turned off.
+        }
     }
 
     private fun loadResumePositionsMap(): Map<String, Long> {
@@ -3323,6 +3335,7 @@ object AppSettings {
     private const val KEY_LYRICS_OFFSET_BY_SONG = "lyrics_offset_by_song"
     private const val KEY_RESUME_POSITIONS = "resume_positions"
     private const val KEY_RESUME_LONG_AUDIO = "resume_long_audio"
+    private const val KEY_LOCK_SCREEN_LYRICS = "lock_screen_lyrics"
     private const val KEY_SHOW_LYRICS_ACTIONS = "show_lyrics_actions"
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"

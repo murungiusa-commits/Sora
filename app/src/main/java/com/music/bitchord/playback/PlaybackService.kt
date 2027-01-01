@@ -144,6 +144,9 @@ import com.music.bitchord.data.scrobbling.LastFM
 import com.music.bitchord.data.scrobbling.ListenBrainzManager
 import com.music.bitchord.data.scrobbling.ScrobbleManager
 import com.music.bitchord.data.settings.AppSettings
+import android.app.NotificationManager
+import android.widget.RemoteViews
+import androidx.core.app.NotificationCompat
 import com.music.bitchord.data.settings.AudioQuality
 import com.music.bitchord.data.settings.BitPerfectMode
 import com.music.bitchord.data.settings.permits
@@ -8976,6 +8979,37 @@ class PlaybackService : MediaLibraryService() {
                 .setSubtitle(subtitleText)
                 .build()
         }
+        updateLockScreenLyric(subtitleText)
+    }
+
+    private fun updateLockScreenLyric(subtitleText: String) {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channelId = "lock_lyrics"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(channelId, "Lock screen lyrics", NotificationManager.IMPORTANCE_LOW)
+            channel.setShowBadge(false)
+            nm.createNotificationChannel(channel)
+        }
+        if (!AppSettings.lockScreenLyrics.value) {
+            nm.cancel(LOCK_LYRIC_NOTIFICATION_ID)
+            return
+        }
+        val lyric = if (subtitleText.startsWith("♪ ")) subtitleText.removePrefix("♪ ") else ""
+        if (lyric.isBlank()) {
+            nm.cancel(LOCK_LYRIC_NOTIFICATION_ID)
+            return
+        }
+        val remoteViews = RemoteViews(packageName, R.layout.lock_lyric_notification)
+        remoteViews.setTextViewText(R.id.lock_lyric, lyric)
+        val notification = NotificationCompat.Builder(this, channelId)
+            .setSmallIcon(R.drawable.ic_notification_logo)
+            .setCustomBigContentView(remoteViews)
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOngoing(false)
+            .setSilent(true)
+            .build()
+        nm.notify(LOCK_LYRIC_NOTIFICATION_ID, notification)
     }
 
     /**
@@ -10626,6 +10660,7 @@ class PlaybackService : MediaLibraryService() {
         const val MEDIA_LIKED_ID = "liked"
         /** See [scheduleForeignCachePurge]: comfortably past the longest crossfade. */
         const val FOREIGN_CACHE_PURGE_DELAY_MS = 30_000L
+        const val LOCK_LYRIC_NOTIFICATION_ID = 99123
         /** How many upcoming tracks [scheduleForeignCachePurge] leaves alone for read-ahead and Automix. */
         const val FOREIGN_CACHE_KEEP_AHEAD = 3
         const val MEDIA_DOWNLOADS_ID = "downloads"

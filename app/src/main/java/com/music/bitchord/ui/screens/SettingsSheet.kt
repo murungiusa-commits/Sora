@@ -68,6 +68,7 @@ import androidx.compose.material.icons.rounded.MusicOff
 import androidx.compose.material.icons.rounded.MotionPhotosOff
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Draw
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlaylistPlay
@@ -297,6 +298,7 @@ fun SettingsScreen(
     val pipEnabled by AppSettings.pipEnabled.collectAsStateWithLifecycle()
     val offlineMode by AppSettings.offlineMode.collectAsStateWithLifecycle()
     val resumeLongAudio by AppSettings.resumeLongAudio.collectAsStateWithLifecycle()
+    val lockScreenLyrics by AppSettings.lockScreenLyrics.collectAsStateWithLifecycle()
     val videoTapTogglesBorderless by AppSettings.videoTapTogglesBorderless.collectAsStateWithLifecycle()
     val showMusicVideoPicture by AppSettings.showMusicVideoPicture.collectAsStateWithLifecycle()
     val fullBleedDetailArtwork by AppSettings.fullBleedDetailArtwork.collectAsStateWithLifecycle()
@@ -1613,6 +1615,21 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setResumeLongAudio(!resumeLongAudio) },
+                )
+            }
+            val lockScreenLyricsTitle = stringResource(R.string.lock_screen_lyrics_title)
+            row(lockScreenLyricsTitle, "lock", "screen", "lyrics") {
+                SettingsRow(
+                    icon = Icons.Rounded.Lock,
+                    title = lockScreenLyricsTitle,
+                    subtitle = stringResource(R.string.lock_screen_lyrics_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = lockScreenLyrics,
+                            onCheckedChange = AppSettings::setLockScreenLyrics,
+                        )
+                    },
+                    onClick = { AppSettings.setLockScreenLyrics(!lockScreenLyrics) },
                 )
             }
             // Listed at every width: the page itself keeps the framed sleeve
