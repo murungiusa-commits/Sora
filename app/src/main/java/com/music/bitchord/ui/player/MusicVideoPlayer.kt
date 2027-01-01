@@ -762,7 +762,14 @@ object MusicVideoEngine {
 
     private fun load(song: Song) {
         val videoId = song.videoId
-        unload()
+        // A quality change reopens the same video: keep the picture on screen
+        // while the new stream resolves instead of tearing it down first, so
+        // switching quality does not blank or restart the video.
+        loadJob?.cancel()
+        loadJob = null
+        if (loadedId != videoId || loadedLocalUri != song.localUri?.takeIf { song.isVideo }) {
+            unload()
+        }
         loadedId = videoId
         loadedLocalUri = song.localUri?.takeIf { song.isVideo }
         val localUri = loadedLocalUri

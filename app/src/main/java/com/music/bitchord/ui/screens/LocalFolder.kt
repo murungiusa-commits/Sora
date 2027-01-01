@@ -389,6 +389,19 @@ internal fun LazyListScope.localFolderItems(
         }
     }
 
+    val videoCount = songs.count { it.isVideo }
+    val audioCount = songs.size - videoCount
+    if (state.tab == LocalFolderTab.SONGS && songs.isNotEmpty() && (videoCount > 0 || audioCount > 0)) {
+        item(key = "media-counts") {
+            Text(
+                text = "$videoCount videos · $audioCount audios",
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.onBackgroundVariant,
+                modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 4.dp),
+            )
+        }
+    }
+
     val grid = folder.viewType == LibraryViewType.GRID
     val empty = when (state.tab) {
         LocalFolderTab.SONGS -> songs.isEmpty()
