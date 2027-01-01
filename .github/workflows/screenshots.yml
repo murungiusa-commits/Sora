@@ -8,6 +8,7 @@ on:
       - 'app/**'
       - 'shared/**'
       - 'sharedUi/**'
+      - '.github/workflows/screenshots.yml'
 
 concurrency:
   group: screenshots-${{ github.ref }}
