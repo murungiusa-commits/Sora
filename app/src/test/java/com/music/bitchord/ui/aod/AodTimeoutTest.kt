@@ -77,4 +77,29 @@ class AodTimeoutTest {
         assertFalse(AodDimAfter.shouldDim(30, 20_000))
         assertTrue(AodDimAfter.shouldDim(30, 30_000))
     }
+
+    @Test
+    fun accentNormalize() {
+        assertEquals("teal", AodAccents.normalize("teal"))
+        assertEquals("teal", AodAccents.normalize("nope"))
+        assertEquals("pink", AodAccents.normalize("pink"))
+    }
+
+    @Test
+    fun clockStyleParse() {
+        assertEquals(AodClockStyle.BOLD, AodClockStyles.parse("bold"))
+        assertEquals(AodClockStyle.PLAIN, AodClockStyles.parse("garbage"))
+        assertEquals(4, AodClockStyles.all.size)
+    }
+
+    @Test
+    fun wordIndex() {
+        val words = listOf(
+            com.music.bitchord.data.lyrics.LyricWord(0, 100, "a"),
+            com.music.bitchord.data.lyrics.LyricWord(200, 300, "b"),
+        )
+        assertEquals(0, AodWordHighlight.currentWordIndex(words, 50))
+        assertEquals(1, AodWordHighlight.currentWordIndex(words, 250))
+        assertEquals(-1, AodWordHighlight.currentWordIndex(emptyList(), 50))
+    }
 }

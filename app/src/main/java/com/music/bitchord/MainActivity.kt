@@ -1316,7 +1316,7 @@ private fun BitChordApp(
                 decorFitsSystemWindows = false,
             ),
         ) {
-            com.music.bitchord.ui.aod.AodScreen(
+            com.music.bitchord.ui.aod.AodPlayerScreen(
                 song = player.song,
                 isPlaying = player.isPlaying,
                 position = player.position,

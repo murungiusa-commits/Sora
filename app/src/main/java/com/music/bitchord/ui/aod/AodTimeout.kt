@@ -7,10 +7,13 @@ enum class AodClockStyle { PLAIN, BOLD, THIN, RETRO }
 
 object AodClockStyles {
     val all: List<AodClockStyle> = AodClockStyle.entries
+    fun parse(name: String): AodClockStyle =
+        runCatching { AodClockStyle.valueOf(name.uppercase()) }.getOrDefault(AodClockStyle.PLAIN)
 }
 
 object AodAccents {
     val all: List<String> = listOf("teal", "pink", "purple", "blue", "white")
+    fun normalize(name: String): String = if (name in all) name else "teal"
 }
 
 object AodTimeout {
