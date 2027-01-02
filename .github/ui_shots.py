@@ -332,16 +332,10 @@ def capture_aod(filename, out_name, pause=False):
         root = dump("ui-after-minitap.xml")
         if root is not None and find(root, ["Playing from", "This iPhone"]) is not None:
             break
-    # Open the player's More menu, where Always on display lives.
-    tap_text(["More"], scrolls=0, wait=2.0)
-    time.sleep(2)
+    # Let the AOD timeout fire (debug build sets it to 6s).
+    time.sleep(12)
     dismiss_dialogs()
-    if not tap_text(["Always on display"], scrolls=0, wait=2.0):
-        # Fallback: tap the More button again then retry.
-        tap_text(["More"], scrolls=0, wait=2.0)
-        time.sleep(2)
-        tap_text(["Always on display"], scrolls=0, wait=2.0)
-    time.sleep(4)
+    time.sleep(2)
     shot(out_name)
     dump(f"ui-{out_name.replace('.png', '.xml')}")
     if pause:

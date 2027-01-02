@@ -2,6 +2,7 @@ package com.music.bitchord
 
 import android.content.Context
 import com.music.bitchord.data.LocalMediaRepository
+import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.model.Song
 import java.io.File
 
@@ -43,6 +44,7 @@ object DebugTestSongs {
                 isVideo = false,
             )
         }
+        AppSettings.setAodTimeoutSeconds(6)
         LocalMediaRepository.extraLocalMusic = { _, existing -> existing + result }
     }
 }
