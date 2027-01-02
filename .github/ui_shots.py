@@ -369,12 +369,19 @@ def capture_aod(filename, out_name, pause=False, extra_shot=None, exit=True, ski
     time.sleep(1)
     # Start playback from the first track (SoraTest) via the big Play button.
     tap_text(["Play"], scrolls=0, wait=2.0)
-    time.sleep(12)
-    dismiss_dialogs()
+    # Let the 6s AOD timeout elapse without touching the screen.
+    time.sleep(8)
     dump("ui-after-play.xml")
     # Wait for AOD to appear (debug timeout is 6s).
-    if not wait_for_aod(25):
-        fail(f"AOD did not appear for {filename}")
+    if not wait_for_aod(40):
+        # Fall back to the floating AOD button in the player.
+        root = dump()
+        node = find(root, ["Always on display"])
+        if node is not None:
+            tap_node(node, wait=2.0)
+            time.sleep(2)
+        if not wait_for_aod(40):
+            fail(f"AOD did not appear for {filename}")
     # Close any brightness dialog that may be open.
     sh(["adb", "shell", "input", "keyevent", "4"], check=False)
     time.sleep(1)
