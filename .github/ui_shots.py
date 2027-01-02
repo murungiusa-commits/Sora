@@ -330,7 +330,7 @@ if tap_text(["Switch account", "Account"], scrolls=0):
         sh(["adb", "shell", "input", "keyevent", "4"], check=False)
         time.sleep(1.0)
 
-def capture_aod(filename, out_name, pause=False, extra_shot=None, exit=True):
+def capture_aod(filename, out_name, pause=False, extra_shot=None, exit=True, skips=0):
     """Open one local song, start it, then capture its AOD screen."""
     # Make sure we are not stuck on AOD from a previous capture.
     if is_aod(dump()):
@@ -380,6 +380,16 @@ def capture_aod(filename, out_name, pause=False, extra_shot=None, exit=True):
     time.sleep(1)
     dismiss_dialogs()
     time.sleep(1)
+    # Skip tracks if requested (queue is alphabetical: SoraLong, SoraNoLyrics, SoraTest).
+    for _ in range(skips):
+        sh(["adb", "shell", "input", "keyevent", "87"], check=False)
+        time.sleep(12)
+        if not wait_for_aod(20):
+            fail(f"AOD did not appear after skip for {out_name}")
+        sh(["adb", "shell", "input", "keyevent", "4"], check=False)
+        time.sleep(1)
+        dismiss_dialogs()
+        time.sleep(1)
     dump("ui-aod-playing.xml")
     if not shot(out_name):
         fail(f"screenshot failed for {out_name}")
@@ -433,8 +443,8 @@ if tap_text(["Library"], scrolls=0):
         time.sleep(2)
         shot("06-local-music.png")
         dump("ui-local-music.xml")
-        # Capture SoraTest playing (two timestamps) and leave AOD open.
-        capture_aod("SoraTest", "aod-playing.png", extra_shot="aod-playing-2.png", exit=False)
+        # playing: SoraTest (3 short lines -> big current + dim next).
+        capture_aod("SoraTest", "aod-playing.png", extra_shot="aod-playing-2.png", exit=False, skips=2)
         # Paused shot: tap the AOD play/pause control.
         w, h = screen_size()
         dump("ui-aod-before-pause.xml")
@@ -444,29 +454,13 @@ if tap_text(["Library"], scrolls=0):
             fail("screenshot failed for aod-paused.png")
         if not is_aod(dump()):
             fail("aod-paused.png was not captured on the AOD screen")
-        # Resume so we can skip tracks.
+        # Resume.
         tap(555, 1990)
         time.sleep(2)
-        # Skip to SoraNoLyrics.
-        dump("ui-aod-before-skip1.xml")
-        sh(["adb", "shell", "input", "keyevent", "87"], check=False)
-        time.sleep(12)
-        if not wait_for_aod(20):
-            fail("AOD did not appear for SoraNoLyrics")
-        if not shot("aod-nolyrics.png"):
-            fail("screenshot failed for aod-nolyrics.png")
-        if not is_aod(dump()):
-            fail("aod-nolyrics.png was not captured on the AOD screen")
-        # Skip to SoraLong.
-        dump("ui-aod-before-skip2.xml")
-        sh(["adb", "shell", "input", "keyevent", "87"], check=False)
-        time.sleep(12)
-        if not wait_for_aod(20):
-            fail("AOD did not appear for SoraLong")
-        if not shot("aod-longline.png"):
-            fail("screenshot failed for aod-longline.png")
-        if not is_aod(dump()):
-            fail("aod-longline.png was not captured on the AOD screen")
+        # nolyrics: SoraNoLyrics (title shown, no lyrics).
+        capture_aod("SoraTest", "aod-nolyrics.png", exit=False, skips=1)
+        # longline: SoraLong (long wrapped line).
+        capture_aod("SoraTest", "aod-longline.png", exit=True, skips=0)
         # Exit AOD (best effort; do not fail the run if it stays open).
         w, h = screen_size()
         tap(w - 120, h - 180)
