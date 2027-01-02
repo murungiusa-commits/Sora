@@ -449,7 +449,7 @@ if tap_text(["Library"], scrolls=0):
         time.sleep(2)
         # Skip to SoraNoLyrics.
         dump("ui-aod-before-skip1.xml")
-        tap(840, 1990)
+        sh(["adb", "shell", "input", "keyevent", "87"], check=False)
         time.sleep(12)
         if not wait_for_aod(20):
             fail("AOD did not appear for SoraNoLyrics")
@@ -459,7 +459,7 @@ if tap_text(["Library"], scrolls=0):
             fail("aod-nolyrics.png was not captured on the AOD screen")
         # Skip to SoraLong.
         dump("ui-aod-before-skip2.xml")
-        tap(840, 1990)
+        sh(["adb", "shell", "input", "keyevent", "87"], check=False)
         time.sleep(12)
         if not wait_for_aod(20):
             fail("AOD did not appear for SoraLong")
