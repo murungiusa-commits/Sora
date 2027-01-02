@@ -452,7 +452,7 @@ if tap_text(["Library"], scrolls=0):
         shot("06-local-music.png")
         dump("ui-local-music.xml")
         # playing: SoraTest (3 short lines -> big current + dim next).
-        capture_aod("SoraTest", "aod-playing.png", extra_shot="aod-playing-2.png", exit=False, skips=2)
+        capture_aod("SoraTest", "aod-playing.png", extra_shot="aod-playing-2.png", exit=False, skips=0)
         # Paused shot: tap the AOD play/pause control.
         w, h = screen_size()
         dump("ui-aod-before-pause.xml")
@@ -466,9 +466,9 @@ if tap_text(["Library"], scrolls=0):
         tap(555, 1990)
         time.sleep(2)
         # nolyrics: SoraNoLyrics (title shown, no lyrics).
-        capture_aod("SoraTest", "aod-nolyrics.png", exit=False, skips=1)
+        capture_aod("SoraNoLyrics", "aod-nolyrics.png", exit=False, skips=0)
         # longline: SoraLong (long wrapped line).
-        capture_aod("SoraTest", "aod-longline.png", exit=True, skips=0)
+        capture_aod("SoraLong", "aod-longline.png", exit=True, skips=0)
         # Exit AOD (best effort; do not fail the run if it stays open).
         w, h = screen_size()
         tap(w - 120, h - 180)
