@@ -135,11 +135,17 @@ jobs:
           name: sora-armv7-apk
           path: app/build/outputs/apk/prod/release/*armeabi-v7a*.apk
 
+      - name: Read the app version
+        id: ver
+        run: |
+          V=$(grep -oE 'kisetsuProVersionName"\] *= *"[^"]+"' build.gradle.kts | grep -oE '[0-9][^"]*')
+          echo "tag=v$V" >> "$GITHUB_OUTPUT"
+
       - name: Publish GitHub release with the APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.2.143"
+          TAG="${{ steps.ver.outputs.tag }}"
           APK=$(ls app/build/outputs/apk/prod/release/*armeabi-v7a*.apk | head -1)
           ASSET="sora-$TAG-armeabi-v7a.apk"
           cp "$APK" "$RUNNER_TEMP/$ASSET"
@@ -150,7 +156,7 @@ jobs:
               --repo "${{ github.repository }}" \
               --target "${{ github.sha }}" \
               --title "Sora $TAG (armeabi-v7a)" \
-              --notes "What's new in v1.2.143: fixed AOD timeout, fullscreen AOD, PiP, offline lyrics import and sidecar lyrics."
+              --notes "What's new in $TAG: fixed AOD timeout, fullscreen AOD, PiP, offline lyrics import and sidecar lyrics."
           fi
 
       # Tests run after the APK is built and uploaded, so a known failing test
