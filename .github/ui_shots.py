@@ -386,9 +386,6 @@ def capture_aod(filename, out_name, pause=False, extra_shot=None, exit=True, ski
         time.sleep(12)
         if not wait_for_aod(20):
             debug(f"AOD not seen after skip for {out_name}; continuing")
-        sh(["adb", "shell", "input", "keyevent", "4"], check=False)
-        time.sleep(1)
-        dismiss_dialogs()
         time.sleep(1)
     dump("ui-aod-playing.xml")
     if not shot(out_name):
