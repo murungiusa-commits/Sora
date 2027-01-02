@@ -1,0 +1,38 @@
+14:43:32 adb devices: 'List of devices attached\nemulator-5554\tdevice' ''
+14:43:32 wm size: 'Physical size: 1080x2400' ''
+14:46:23 onboarding: unknown page on topResumedActivity=ActivityRecord{14fe56a u0 com.kisetsu.pro.dev/com.music.bitchord.MainActivity t8}
+14:48:34 screencap 01-home.png attempt=0 rc=0 ls='-rw-rw---- 1 u0_a130 media_rw 661453 2027-01-02 14:48 /sdcard/shot.png' pull=0 err=b''
+14:48:34 saved 01-home.png 661453
+14:49:04 tapped ['Switch account', 'Account'] -> topResumedActivity=ActivityRecord{14fe56a u0 com.kisetsu.pro.dev/com.music.bitchord.MainActivity t8}
+14:49:11 tapped ['Settings'] -> topResumedActivity=ActivityRecord{14fe56a u0 com.kisetsu.pro.dev/com.music.bitchord.MainActivity t8}
+14:49:15 screencap 02-settings.png attempt=0 rc=0 ls='-rw-rw---- 1 u0_a130 media_rw 314523 2027-01-02 14:49 /sdcard/shot.png' pull=0 err=b''
+14:49:15 saved 02-settings.png 314523
+14:49:39 not found: ['Borderless video'] (screen topResumedActivity=ActivityRecord{14fe56a u0 com.kisetsu.pro.dev/com.music.bitchord.MainActivity t8})
+14:49:58 screencap aod-settings.png attempt=0 rc=0 ls='-rw-rw---- 1 u0_a130 media_rw 257583 2027-01-02 14:49 /sdcard/shot.png' pull=0 err=b''
+14:49:58 saved aod-settings.png 257583
+14:50:01 screencap aod-styles.png attempt=0 rc=0 ls='-rw-rw---- 1 u0_a130 media_rw 287204 2027-01-02 14:50 /sdcard/shot.png' pull=0 err=b''
+14:50:01 saved aod-styles.png 287204
+14:50:15 screencap 04-settings-folder.png attempt=0 rc=0 ls='-rw-rw---- 1 u0_a130 media_rw 81590 2027-01-02 14:50 /sdcard/shot.png' pull=0 err=b''
+14:50:15 saved 04-settings-folder.png 81590
+14:52:32 tapped ['Library'] -> topResumedActivity=ActivityRecord{1ad9d15 u0 com.kisetsu.pro.dev/com.music.bitchord.MainActivity t9}
+14:52:50 screencap 05-library.png attempt=0 rc=0 ls='-rw-rw---- 1 u0_a130 media_rw 149304 2027-01-02 14:52 /sdcard/shot.png' pull=0 err=b''
+14:52:50 saved 05-library.png 149304
+14:52:57 tapped ['Local Music'] -> topResumedActivity=ActivityRecord{1ad9d15 u0 com.kisetsu.pro.dev/com.music.bitchord.MainActivity t9}
+14:53:17 screencap 06-local-music.png attempt=0 rc=0 ls='-rw-rw---- 1 u0_a130 media_rw 267050 2027-01-02 14:53 /sdcard/shot.png' pull=0 err=b''
+14:53:17 saved 06-local-music.png 267050
+14:54:11 tapped ['Library'] -> topResumedActivity=ActivityRecord{1ad9d15 u0 com.kisetsu.pro.dev/com.music.bitchord.MainActivity t9}
+14:54:35 tapped ['Local Music'] -> topResumedActivity=ActivityRecord{1ad9d15 u0 com.kisetsu.pro.dev/com.music.bitchord.MainActivity t9}
+14:55:05 tapped ['SoraTest'] -> topResumedActivity=ActivityRecord{1ad9d15 u0 com.kisetsu.pro.dev/com.music.bitchord.MainActivity t9}
+14:56:03 not found: ['Play'] (screen topResumedActivity=ActivityRecord{1ad9d15 u0 com.kisetsu.pro.dev/com.music.bitchord.MainActivity t9})
+14:56:33 not found: ['Play'] (screen topResumedActivity=ActivityRecord{1ad9d15 u0 com.kisetsu.pro.dev/com.music.bitchord.MainActivity t9})
+14:57:57 screencap aod-playing.png attempt=0 rc=0 ls='-rw-rw---- 1 u0_a130 media_rw 120345 2027-01-02 14:57 /sdcard/shot.png' pull=0 err=b''
+14:57:57 saved aod-playing.png 120345
+14:58:07 screencap aod-playing-2.png attempt=0 rc=0 ls='-rw-rw---- 1 u0_a130 media_rw 123495 2027-01-02 14:58 /sdcard/shot.png' pull=0 err=b''
+14:58:07 saved aod-playing-2.png 123495
+14:58:16 screencap aod-paused.png attempt=0 rc=0 ls='-rw-rw---- 1 u0_a130 media_rw 112448 2027-01-02 14:58 /sdcard/shot.png' pull=0 err=b''
+14:58:16 saved aod-paused.png 112448
+15:02:41 tapped ['Library'] -> topResumedActivity=ActivityRecord{3215655 u0 com.kisetsu.pro.dev/com.music.bitchord.MainActivity t10}
+15:03:05 tapped ['Local Music'] -> topResumedActivity=ActivityRecord{3215655 u0 com.kisetsu.pro.dev/com.music.bitchord.MainActivity t10}
+15:03:31 tapped ['SoraNoLyrics'] -> topResumedActivity=ActivityRecord{3215655 u0 com.kisetsu.pro.dev/com.music.bitchord.MainActivity t10}
+15:04:02 tapped ['Play'] -> topResumedActivity=ActivityRecord{3215655 u0 com.kisetsu.pro.dev/com.music.bitchord.MainActivity t10}
+15:05:52 FAIL: AOD did not appear for SoraNoLyrics

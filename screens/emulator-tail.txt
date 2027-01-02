@@ -1,0 +1,58 @@
+List of devices attached
+emulator-5554	device
+
+total 28
+drwxr--r--  4 runner runner  4096 Jan  2 14:41 .
+drwxrwxrwt 13 root   root   16384 Jan  2 14:43 ..
+drwx------  6 runner runner  4096 Jan  2 14:41 emu-crash-37.3.10.db
+drwxr-xr-x  2 runner runner  4096 Jan  2 15:05 netsimd
+INFO         |   androidboot.dalvik.vm.heapsize=576m
+INFO         |   androidboot.debug.hwui.renderer=skiagl
+INFO         |   androidboot.debug.sf.nobootanimation=1
+INFO         |   androidboot.hardware=ranchu
+INFO         |   androidboot.hardware.gltransport=pipe
+INFO         |   androidboot.hardware.vulkan=ranchu
+INFO         |   androidboot.logcat=*:V
+INFO         |   androidboot.opengles.version=196609
+INFO         |   androidboot.qemu=1
+INFO         |   androidboot.qemu.adb.pubkey=QAAAAFG2DZZPrZDge0VYM/Uk3UVqfl1QeXNQ9B+csA1UQ5CYOeQvIhAuJhSdyjVh7F22dgJV6huyFNvHH6HXjfiwCEOgUX9V4awdHK+0j+b5FvNposO21E/VogVCpqb5bOTWAaGT4ZG8slJF/3GvVYm5kN+wLOhW/hnvV9TQ5GKjEA+TfSrpGpagRFmTlwNWQonPg5EhCCymbK/0FFnviveznqBIf6D2+E5GmW1bIuuA5Sl6ZHiBsqcTFXclYsnmEHm/LpJTN/rsbrnIdK5zojpA+Jv4o45ff97S+ljR4BTcKeHfoEoUzKuEu96K6EouTrKB96q0zXKvIKy+to7idIaZd1JFl3HCeaGpa4zTBRVDhXZIqLCyRf8zrTlQm8iw9Wc4fFmsyuWLWEZ9FDOYUDdulwyo0gkY7TrcHqcCGyQgPv/dhVYxY4BfXPypWg1Q9WD7NPl05IFtWCvqjjKjN1LUyT35SosSo6DehqMCJgySzMkHZcl4yL94v5PMqJSRRSv29FELhMyECbiJSllAI2PUOfNsoZ+GaqM5Dl2E6U6nivIi2qOqWy6ECplmeUfaLzbE4kx2kp+3HyoH129Hu2XcShqpQmeGpNb3iddRMZHivKbqokpycEc8KOeVpeEYrvrfaOvE/Jslw6HgY7TtEi1xpkfXAsRgodUOpIi9Ut+NSQFMadgISQEAAQA= runner@unknown
+INFO         |   androidboot.qemu.avd_name=test
+INFO         |   androidboot.qemu.camera_hq_edge_processing=0
+INFO         |   androidboot.qemu.camera_protocol_ver=1
+INFO         |   androidboot.qemu.cpuvulkan.version=4206592
+INFO         |   androidboot.qemu.gltransport.drawFlushInterval=800
+INFO         |   androidboot.qemu.gltransport.name=pipe
+INFO         |   androidboot.qemu.hwcodec.avcdec=2
+INFO         |   androidboot.qemu.hwcodec.hevcdec=2
+INFO         |   androidboot.qemu.hwcodec.vpxdec=2
+INFO         |   androidboot.qemu.settings.system.screen_off_timeout=2147483647
+INFO         |   androidboot.qemu.skin=1080x2400
+INFO         |   androidboot.qemu.virtiowifi=1
+INFO         |   androidboot.qemu.vsync=60
+INFO         |   androidboot.serialno=EMULATOR37X3X10X0
+INFO         |   androidboot.vbmeta.digest=8bee4f6105b6acd7de887b1ee6629ab07066df02ee9bbca07663adffdad97fc1
+INFO         |   androidboot.vbmeta.hash_alg=sha256
+INFO         |   androidboot.vbmeta.size=6656
+INFO         |   androidboot.veritymode=enforcing
+WARNING: cannnot unmap ptr 0x7f9b65201000 as it is in the protected range from 0x7f9ac5200000 to 0x7f9b65400000
+INFO         | Monitoring duration of emulator setup.
+WARNING      | The emulator now requires a signed jwt token for gRPC access! Use the -grpc flag if you really want an open unprotected grpc port
+INFO         | Using security allow list from: /usr/local/lib/android/sdk/emulator/lib/emulator_access.json
+INFO         | The active JSON Web Key Sets can be found here: /run/user/1001/avd/running/3536/jwks/9b403267-eb99-42a9-bc18-cf0457e166c5/active.jwk
+INFO         | Scanning /run/user/1001/avd/running/3536/jwks/9b403267-eb99-42a9-bc18-cf0457e166c5 for jwk keys.
+INFO         | Started GRPC server at 127.0.0.1:8554, security: Local, auth: +token
+INFO         | Advertising in: /run/user/1001/avd/running/pid_3536.ini
+INFO         | Activated packet streamer for bluetooth emulation
+INFO         | Successfully initialized netsim WiFi
+INFO         | Setting display: 0 configuration to: 1080x2400, dpi: 420x420 
+INFO         | setDisplayActiveConfig: id:0, 1080x2400
+INFO         | emulatorSetupEnvironment: Environment scene is not required
+USER_INFO    | Emulator is performing a full startup. This may take upto two minutes, or more.
+WARNING      | Failed to process .ini file /home/runner/.android/emu-update-last-check.ini for reading.
+WARNING      | Failed to process .ini file /home/runner/.android/emu-update-last-check.ini for reading.
+INFO         | Boot completed in 22417 ms
+INFO         | Increasing screen off timeout, logcat buffer size to 2M.
+ERROR        | Failed to find ColorBuffer: 191
+ERROR        | Failed to bind to texture: invalid color buffer.
+INFO         | Wait for emulator (pid 3536) 20 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
+
