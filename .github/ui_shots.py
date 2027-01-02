@@ -305,8 +305,6 @@ if tap_text(["Switch account", "Account"], scrolls=0):
 
 def capture_aod(filename, out_name, pause=False):
     """Open one local song, start it, then capture its AOD screen."""
-    sh(["adb", "shell", "am", "force-stop", "com.kisetsu.pro.dev"], check=False)
-    time.sleep(3)
     start_app()
     dismiss_dialogs()
     if not tap_text(["Library"], scrolls=0):
