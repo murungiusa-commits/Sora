@@ -27,7 +27,7 @@ object DebugTestSongs {
                     audio.outputStream().use { out -> input.copyTo(out) }
                 }
             }
-            val lrc = File(dir, "Base.lrc")
+            val lrc = File(dir, "${audio.nameWithoutExtension}.lrc")
             val lrcText = lyrics[name]
             if (lrcText != null) {
                 lrc.writeText(lrcText)
