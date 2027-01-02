@@ -436,8 +436,12 @@ def capture_aod(filename, out_name, pause=False, extra_shot=None, exit=True, ski
     return True
 
 # Local Music: play the bundled test songs and capture AOD states.
-start_app()
-dismiss_dialogs()
+for _ in range(5):
+    start_app()
+    time.sleep(3)
+    dismiss_dialogs()
+    if find(dump(), ["Library", "Local Music"]) is not None:
+        break
 if tap_text(["Library"], scrolls=0):
     dismiss_dialogs()
     shot("05-library.png")
