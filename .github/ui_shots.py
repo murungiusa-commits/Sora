@@ -307,6 +307,9 @@ def capture_aod(filename, out_name, pause=False):
     """Open one local song, start it, then capture its AOD screen."""
     start_app()
     dismiss_dialogs()
+    tap_text(["Home"], scrolls=0)
+    time.sleep(2)
+    dismiss_dialogs()
     if not tap_text(["Library"], scrolls=0):
         return False
     dismiss_dialogs()
