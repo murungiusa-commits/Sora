@@ -1283,7 +1283,7 @@ private fun BitChordApp(
         val window = (context as? android.app.Activity)?.window
         DisposableEffect(Unit) {
             window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            val originalBackground = window?.background
+            val originalBackground = window?.decorView?.background
             window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK))
             val controller = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, it.decorView) }
             controller?.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
