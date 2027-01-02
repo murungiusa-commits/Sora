@@ -332,6 +332,14 @@ if tap_text(["Switch account", "Account"], scrolls=0):
 
 def capture_aod(filename, out_name, pause=False, extra_shot=None):
     """Open one local song, start it, then capture its AOD screen."""
+    # Make sure we are not stuck on AOD from a previous capture.
+    if is_aod(dump()):
+        w, h = screen_size()
+        tap(w - 120, h - 180)
+        time.sleep(2)
+        for _ in range(4):
+            sh(["adb", "shell", "input", "keyevent", "4"], check=False)
+            time.sleep(1)
     start_app()
     dismiss_dialogs()
     tap_text(["Home"], scrolls=0)
@@ -382,11 +390,20 @@ def capture_aod(filename, out_name, pause=False, extra_shot=None):
             fail("screenshot failed for aod-paused.png")
         if not is_aod(dump()):
             fail("aod-paused.png was not captured on the AOD screen")
-    # Exit AOD.
-    sh(["adb", "shell", "input", "keyevent", "4"], check=False)
+    # Exit AOD: try the on-screen close button, double-tap, then back keys.
+    w, h = screen_size()
+    tap(w - 120, h - 180)
     time.sleep(2)
-    sh(["adb", "shell", "input", "keyevent", "4"], check=False)
+    tap(w // 2, h // 2)
+    time.sleep(0.3)
+    tap(w // 2, h // 2)
     time.sleep(2)
+    for _ in range(4):
+        sh(["adb", "shell", "input", "keyevent", "4"], check=False)
+        time.sleep(1)
+    # Verify we left AOD; if not, fail loudly.
+    if is_aod(dump()):
+        fail("could not exit AOD")
     dump(f"ui-{out_name.replace('.png', '.xml')}")
     if pause:
         if tap_text(["Pause"], scrolls=0, wait=1.5):
