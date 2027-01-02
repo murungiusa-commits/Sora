@@ -1283,6 +1283,8 @@ private fun BitChordApp(
         val window = (context as? android.app.Activity)?.window
         DisposableEffect(Unit) {
             window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            val originalBackground = window?.background
+            window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK))
             val controller = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, it.decorView) }
             controller?.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
             controller?.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -1295,6 +1297,7 @@ private fun BitChordApp(
             if (attrs != null) window.attributes = attrs
             onDispose {
                 window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                if (originalBackground != null) window?.setBackgroundDrawable(originalBackground) else window?.setBackgroundDrawable(null)
                 controller?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
                     window?.attributes?.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
@@ -1308,7 +1311,10 @@ private fun BitChordApp(
         }
         androidx.compose.ui.window.Dialog(
             onDismissRequest = { showAod = false },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+            properties = androidx.compose.ui.window.DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
         ) {
             com.music.bitchord.ui.aod.AodScreen(
                 song = player.song,

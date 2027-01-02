@@ -534,7 +534,8 @@ fun SettingsScreen(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(scrollState)
-            .padding(contentPadding),
+            .padding(contentPadding)
+            .padding(bottom = 96.dp),
     ) {
         SettingsPageTitle(stringResource(section?.title ?: R.string.settings))
         if (section == null) {
@@ -1656,7 +1657,7 @@ fun SettingsScreen(
                 var aodTimeoutDraft by remember { mutableStateOf(if (aodTimeoutSeconds >= 60) (aodTimeoutSeconds / 60).toString() else aodTimeoutSeconds.toString()) }
                 var aodTimeoutInMinutes by remember { mutableStateOf(aodTimeoutSeconds >= 60) }
                 SettingsRow(
-                    icon = Icons.Rounded.Lock,
+                    icon = Icons.Rounded.Timer,
                     title = stringResource(R.string.aod_timeout),
                     subtitle = if (aodTimeoutSeconds <= 0) stringResource(R.string.aod_timeout_off) else if (aodTimeoutSeconds >= 60) stringResource(R.string.aod_timeout_minutes, aodTimeoutSeconds / 60) else stringResource(R.string.aod_timeout_seconds, aodTimeoutSeconds),
                     onClick = { showAodTimeoutDialog = true },
@@ -1694,7 +1695,7 @@ fun SettingsScreen(
                 }
 
                 SettingsRow(
-                    icon = Icons.Rounded.PlayArrow,
+                    icon = Icons.Rounded.Tune,
                     title = stringResource(R.string.aod_allowed_mode),
                     subtitle = if (aodAllowedMode == AodAllowedMode.PLAYING_ONLY) stringResource(R.string.aod_allowed_mode_playing) else stringResource(R.string.aod_allowed_mode_any),
                     onClick = {
@@ -1705,7 +1706,7 @@ fun SettingsScreen(
                 )
 
                 SettingsRow(
-                    icon = Icons.Rounded.Lock,
+                    icon = Icons.Rounded.TextFields,
                     title = stringResource(R.string.aod_match_main_lyrics_style),
                     subtitle = stringResource(R.string.aod_match_main_lyrics_style_subtitle),
                     trailing = {
@@ -1719,16 +1720,36 @@ fun SettingsScreen(
 
                 // Brightness slider row.
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    Text(stringResource(R.string.aod_brightness), style = MaterialTheme.typography.bodyLarge)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.Brightness4, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+                        Text(stringResource(R.string.aod_brightness), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                    }
                     Slider(
                         value = aodBrightness,
                         onValueChange = AppSettings::setAodBrightness,
                         valueRange = 0.05f..1f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = MaterialTheme.colorScheme.primary,
+                            activeTrackColor = MaterialTheme.colorScheme.primary,
+                            inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        ),
+                        track = { state ->
+                            SliderDefaults.Track(
+                                sliderState = state,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = MaterialTheme.colorScheme.primary,
+                                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                ),
+                                drawStopIndicator = null,
+                                drawTick = { _, _ -> },
+                            )
+                        },
                     )
                 }
 
                 SettingsRow(
-                    icon = Icons.Rounded.Lock,
+                    icon = Icons.Rounded.OpenWith,
                     title = stringResource(R.string.aod_burn_in_shift),
                     subtitle = stringResource(R.string.aod_burn_in_shift_subtitle),
                     trailing = {
@@ -1741,7 +1762,7 @@ fun SettingsScreen(
                 )
 
                 SettingsRow(
-                    icon = Icons.Rounded.Lock,
+                    icon = Icons.Rounded.Image,
                     title = "AOD album art",
                     subtitle = "Show very dim album art behind lyrics",
                     trailing = {
@@ -1754,7 +1775,7 @@ fun SettingsScreen(
                 )
 
                 SettingsRow(
-                    icon = Icons.Rounded.Lock,
+                    icon = Icons.Rounded.AccessTime,
                     title = "AOD clock style",
                     subtitle = aodClockStyle,
                     onClick = {
@@ -1765,7 +1786,7 @@ fun SettingsScreen(
                 )
 
                 SettingsRow(
-                    icon = Icons.Rounded.Lock,
+                    icon = Icons.Rounded.Palette,
                     title = "AOD accent colour",
                     subtitle = aodAccent,
                     onClick = {
@@ -1776,7 +1797,7 @@ fun SettingsScreen(
                 )
 
                 SettingsRow(
-                    icon = Icons.Rounded.Lock,
+                    icon = Icons.Rounded.Subtitles,
                     title = "Word-by-word lyric highlight",
                     subtitle = "Light up words in time with the song",
                     trailing = {
@@ -1789,7 +1810,7 @@ fun SettingsScreen(
                 )
 
                 SettingsRow(
-                    icon = Icons.Rounded.Lock,
+                    icon = Icons.Rounded.TouchApp,
                     title = "Double tap to exit",
                     subtitle = "Exit AOD on double tap",
                     trailing = {
@@ -1802,7 +1823,7 @@ fun SettingsScreen(
                 )
 
                 SettingsRow(
-                    icon = Icons.Rounded.Lock,
+                    icon = Icons.Rounded.DarkMode,
                     title = "Dim after",
                     subtitle = if (aodDimAfterSeconds <= 0) "Never" else "$aodDimAfterSeconds seconds",
                     onClick = {
