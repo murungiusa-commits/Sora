@@ -369,6 +369,8 @@ def capture_aod(filename, out_name, pause=False, extra_shot=None, exit=True, ski
     time.sleep(1)
     # Start playback from the first track (SoraTest) via the big Play button.
     tap_text(["Play"], scrolls=0, wait=2.0)
+    # Dismiss the Android immersive-mode "GOT IT" cling and any dialogs.
+    dismiss_dialogs()
     # Let the 6s AOD timeout elapse without touching the screen.
     time.sleep(8)
     dump("ui-after-play.xml")
