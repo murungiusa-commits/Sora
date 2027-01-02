@@ -367,8 +367,14 @@ def capture_aod(filename, out_name, pause=False, extra_shot=None, exit=True, ski
         fail(f"local song not found: {filename}")
     dismiss_dialogs()
     time.sleep(1)
-    # Start playback from the first track (SoraTest) via the big Play button.
-    tap_text(["Play"], scrolls=0, wait=2.0)
+    # Scroll back up so the big Play button is visible again.
+    for _ in range(4):
+        sh(["adb", "shell", "input", "swipe", "540", "600", "540", "1600", "300"], check=False)
+        time.sleep(1.2)
+    # Start playback from the first track via the big Play button.
+    if not tap_text(["Play"], scrolls=0, wait=2.0):
+        # Try scrolling down a bit to find it.
+        tap_text(["Play"], scrolls=4, wait=2.0)
     # Dismiss the Android immersive-mode "GOT IT" cling and any dialogs.
     dismiss_dialogs()
     # Let the 6s AOD timeout elapse without touching the screen.
