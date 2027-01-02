@@ -333,10 +333,20 @@ def capture_aod(filename, out_name, pause=False):
         if root is not None and find(root, ["Playing from", "This iPhone"]) is not None:
             break
     # Let the AOD timeout fire (debug build sets it to 6s).
-    time.sleep(12)
+    time.sleep(15)
     dismiss_dialogs()
     time.sleep(2)
     shot(out_name)
+    if pause:
+        w, h = screen_size()
+        tap(w // 2, h // 2 + 200)
+        time.sleep(3)
+        shot("aod-paused.png")
+    # Exit AOD.
+    sh(["adb", "shell", "input", "keyevent", "4"], check=False)
+    time.sleep(2)
+    sh(["adb", "shell", "input", "keyevent", "4"], check=False)
+    time.sleep(2)
     dump(f"ui-{out_name.replace('.png', '.xml')}")
     if pause:
         if tap_text(["Pause"], scrolls=0, wait=1.5):
