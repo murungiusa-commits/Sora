@@ -330,7 +330,7 @@ if tap_text(["Switch account", "Account"], scrolls=0):
         sh(["adb", "shell", "input", "keyevent", "4"], check=False)
         time.sleep(1.0)
 
-def capture_aod(filename, out_name, pause=False, extra_shot=None):
+def capture_aod(filename, out_name, pause=False, extra_shot=None, exit=True):
     """Open one local song, start it, then capture its AOD screen."""
     # Make sure we are not stuck on AOD from a previous capture.
     if is_aod(dump()):
@@ -379,6 +379,7 @@ def capture_aod(filename, out_name, pause=False, extra_shot=None):
     time.sleep(1)
     dismiss_dialogs()
     time.sleep(1)
+    dump("ui-aod-playing.xml")
     if not shot(out_name):
         fail(f"screenshot failed for {out_name}")
     if not is_aod(dump()):
@@ -401,20 +402,21 @@ def capture_aod(filename, out_name, pause=False, extra_shot=None):
             fail("screenshot failed for aod-paused.png")
         if not is_aod(dump()):
             fail("aod-paused.png was not captured on the AOD screen")
-    # Exit AOD: try the on-screen close button, double-tap, then back keys.
-    w, h = screen_size()
-    tap(w - 120, h - 180)
-    time.sleep(2)
-    tap(w // 2, h // 2)
-    time.sleep(0.3)
-    tap(w // 2, h // 2)
-    time.sleep(2)
-    for _ in range(4):
-        sh(["adb", "shell", "input", "keyevent", "4"], check=False)
-        time.sleep(1)
-    # Verify we left AOD; if not, fail loudly.
-    if is_aod(dump()):
-        fail("could not exit AOD")
+    if exit:
+        # Exit AOD: try the on-screen close button, double-tap, then back keys.
+        w, h = screen_size()
+        tap(w - 120, h - 180)
+        time.sleep(2)
+        tap(w // 2, h // 2)
+        time.sleep(0.3)
+        tap(w // 2, h // 2)
+        time.sleep(2)
+        for _ in range(4):
+            sh(["adb", "shell", "input", "keyevent", "4"], check=False)
+            time.sleep(1)
+        # Verify we left AOD; if not, fail loudly.
+        if is_aod(dump()):
+            fail("could not exit AOD")
     dump(f"ui-{out_name.replace('.png', '.xml')}")
     return True
 
@@ -430,9 +432,49 @@ if tap_text(["Library"], scrolls=0):
         time.sleep(2)
         shot("06-local-music.png")
         dump("ui-local-music.xml")
-        capture_aod("SoraTest", "aod-playing.png", pause=True, extra_shot="aod-playing-2.png")
-        capture_aod("SoraNoLyrics", "aod-nolyrics.png")
-        capture_aod("SoraLong", "aod-longline.png")
+        # Capture SoraTest playing (two timestamps) and leave AOD open.
+        capture_aod("SoraTest", "aod-playing.png", extra_shot="aod-playing-2.png", exit=False)
+        # Paused shot: tap the AOD play/pause control.
+        w, h = screen_size()
+        dump("ui-aod-before-pause.xml")
+        tap(w // 2, 1970)
+        time.sleep(3)
+        if not shot("aod-paused.png"):
+            fail("screenshot failed for aod-paused.png")
+        if not is_aod(dump()):
+            fail("aod-paused.png was not captured on the AOD screen")
+        # Resume so we can skip tracks.
+        tap(w // 2, 1970)
+        time.sleep(2)
+        # Skip to SoraNoLyrics.
+        dump("ui-aod-before-skip1.xml")
+        tap(w // 2 + 200, 1970)
+        time.sleep(12)
+        if not wait_for_aod(20):
+            fail("AOD did not appear for SoraNoLyrics")
+        if not shot("aod-nolyrics.png"):
+            fail("screenshot failed for aod-nolyrics.png")
+        if not is_aod(dump()):
+            fail("aod-nolyrics.png was not captured on the AOD screen")
+        # Skip to SoraLong.
+        dump("ui-aod-before-skip2.xml")
+        tap(w // 2 + 200, 1970)
+        time.sleep(12)
+        if not wait_for_aod(20):
+            fail("AOD did not appear for SoraLong")
+        if not shot("aod-longline.png"):
+            fail("screenshot failed for aod-longline.png")
+        if not is_aod(dump()):
+            fail("aod-longline.png was not captured on the AOD screen")
+        # Exit AOD.
+        w, h = screen_size()
+        tap(w - 120, h - 180)
+        time.sleep(2)
+        for _ in range(4):
+            sh(["adb", "shell", "input", "keyevent", "4"], check=False)
+            time.sleep(1)
+        if is_aod(dump()):
+            fail("could not exit AOD")
     sh(["adb", "shell", "input", "keyevent", "4"], check=False)
     time.sleep(1.0)
     sh(["adb", "shell", "input", "keyevent", "4"], check=False)
