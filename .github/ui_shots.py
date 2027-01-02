@@ -352,17 +352,42 @@ def capture_aod(filename, out_name, pause=False, extra_shot=None):
     time.sleep(8)
     dismiss_dialogs()
     dump("ui-after-play.xml")
-    # Open the full player from the mini player bar.
+    # Dismiss any sign-in banner that covers the mini player.
+    sh(["adb", "shell", "input", "keyevent", "4"], check=False)
+    time.sleep(1)
+    dismiss_dialogs()
+    time.sleep(2)
+    # Open the full player by tapping the mini player (the lowest node with the song title).
     w, h = screen_size()
+    root = dump("ui-before-minitap.xml")
+    candidates = []
+    if root is not None:
+        for node in root.iter("node"):
+            label = (node.attrib.get("text", "") + " " + node.attrib.get("content-desc", "")).lower()
+            if filename.lower() in label:
+                b = bounds(node)
+                if b:
+                    candidates.append((b[1], b))
+    candidates.sort()
     opened = False
-    for my in (h - 180, h - 230, h - 280):
-        tap(w // 2, my)
-        time.sleep(4)
+    if candidates:
+        # tap the lowest occurrence (mini player), not the list row
+        tap(candidates[-1][1][0], candidates[-1][1][1])
+        time.sleep(5)
         dismiss_dialogs()
         root = dump("ui-after-minitap.xml")
         if root is not None and find(root, ["Playing from", "This iPhone"]) is not None:
             opened = True
-            break
+    if not opened:
+        # fallback: try a few y positions
+        for my in (h - 120, h - 160, h - 200, h - 240):
+            tap(w // 2, my)
+            time.sleep(4)
+            dismiss_dialogs()
+            root = dump("ui-after-minitap.xml")
+            if root is not None and find(root, ["Playing from", "This iPhone"]) is not None:
+                opened = True
+                break
     if not opened:
         fail(f"player did not open for {filename}")
     # Wait for AOD to appear (debug timeout is 6s).
