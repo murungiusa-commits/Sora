@@ -117,6 +117,33 @@ def swipe_vertical():
     time.sleep(1.2)
 
 
+def is_aod(root):
+    if root is None:
+        return False
+    # The AOD screen exposes a Brightness control and a "song • artist" line.
+    for node in root.iter("node"):
+        label = (node.attrib.get("text", "") + " " + node.attrib.get("content-desc", "")).lower()
+        if "brightness" in label:
+            return True
+    return False
+
+
+def wait_for_aod(timeout=25):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        root = dump()
+        if is_aod(root):
+            return True
+        time.sleep(2)
+    return False
+
+
+def fail(msg):
+    debug("FAIL: " + msg)
+    print("FAIL:", msg, flush=True)
+    raise SystemExit(1)
+
+
 def tap_text(needles, scrolls=0, wait=1.5):
     for attempt in range(scrolls + 1):
         root = dump()
@@ -303,7 +330,7 @@ if tap_text(["Switch account", "Account"], scrolls=0):
         sh(["adb", "shell", "input", "keyevent", "4"], check=False)
         time.sleep(1.0)
 
-def capture_aod(filename, out_name, pause=False):
+def capture_aod(filename, out_name, pause=False, extra_shot=None):
     """Open one local song, start it, then capture its AOD screen."""
     start_app()
     dismiss_dialogs()
@@ -311,15 +338,14 @@ def capture_aod(filename, out_name, pause=False):
     time.sleep(2)
     dismiss_dialogs()
     if not tap_text(["Library"], scrolls=0):
-        return False
+        fail("Library tab not found")
     dismiss_dialogs()
     if not tap_text(["Local Music"], scrolls=6):
-        return False
+        fail("Local Music not found")
     dismiss_dialogs()
     time.sleep(2)
     if not tap_text([filename], scrolls=8, wait=3.0):
-        debug(f"local song not found: {filename}")
-        return False
+        fail(f"local song not found: {filename}")
     dismiss_dialogs()
     time.sleep(2)
     tap_text(["Play"], scrolls=0, wait=2.0)
@@ -328,29 +354,47 @@ def capture_aod(filename, out_name, pause=False):
     dump("ui-after-play.xml")
     # Open the full player from the mini player bar.
     w, h = screen_size()
+    opened = False
     for my in (h - 180, h - 230, h - 280):
         tap(w // 2, my)
         time.sleep(4)
         dismiss_dialogs()
         root = dump("ui-after-minitap.xml")
         if root is not None and find(root, ["Playing from", "This iPhone"]) is not None:
+            opened = True
             break
-    # Let the AOD timeout fire (debug build sets it to 6s).
-    time.sleep(15)
+    if not opened:
+        fail(f"player did not open for {filename}")
+    # Wait for AOD to appear (debug timeout is 6s).
+    if not wait_for_aod(25):
+        fail(f"AOD did not appear for {filename}")
     # Close any brightness dialog that may be open.
     sh(["adb", "shell", "input", "keyevent", "4"], check=False)
     time.sleep(1)
     dismiss_dialogs()
-    time.sleep(2)
-    shot(out_name)
+    time.sleep(1)
+    if not shot(out_name):
+        fail(f"screenshot failed for {out_name}")
+    if not is_aod(dump()):
+        fail(f"{out_name} was not captured on the AOD screen")
+    # Optional second capture at a later timestamp.
+    if extra_shot:
+        time.sleep(5)
+        if not is_aod(dump()):
+            fail(f"AOD left screen before {extra_shot}")
+        if not shot(extra_shot):
+            fail(f"screenshot failed for {extra_shot}")
+        if not is_aod(dump()):
+            fail(f"{extra_shot} was not captured on the AOD screen")
     if pause:
         w, h = screen_size()
         # Tap the large play/pause button in AOD.
         tap(w // 2, 1970)
         time.sleep(3)
-        sh(["adb", "shell", "input", "keyevent", "4"], check=False)
-        time.sleep(1)
-        shot("aod-paused.png")
+        if not shot("aod-paused.png"):
+            fail("screenshot failed for aod-paused.png")
+        if not is_aod(dump()):
+            fail("aod-paused.png was not captured on the AOD screen")
     # Exit AOD.
     sh(["adb", "shell", "input", "keyevent", "4"], check=False)
     time.sleep(2)
@@ -377,7 +421,7 @@ if tap_text(["Library"], scrolls=0):
         time.sleep(2)
         shot("06-local-music.png")
         dump("ui-local-music.xml")
-        capture_aod("SoraTest", "aod-playing.png", pause=True)
+        capture_aod("SoraTest", "aod-playing.png", pause=True, extra_shot="aod-playing-2.png")
         capture_aod("SoraNoLyrics", "aod-nolyrics.png")
         capture_aod("SoraLong", "aod-longline.png")
     sh(["adb", "shell", "input", "keyevent", "4"], check=False)
