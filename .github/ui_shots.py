@@ -181,7 +181,7 @@ def type_into_edittext(text, clear=False):
 
 
 def dismiss_dialogs():
-    for label in ["Allow", "While using the app", "Only this time", "OK", "Not now", "Skip", "Continue", "Got it"]:
+    for label in ["Allow", "While using the app", "Only this time", "OK", "Not now", "Skip", "Continue", "Got it", "Wait"]:
         root = dump()
         node = find(root, [label])
         if node is not None:
