@@ -340,14 +340,25 @@ def capture_aod(filename, out_name, pause=False, extra_shot=None):
         for _ in range(4):
             sh(["adb", "shell", "input", "keyevent", "4"], check=False)
             time.sleep(1)
-    start_app()
+    # Bring the app to the foreground.
+    for _ in range(3):
+        start_app()
+        time.sleep(4)
+        dismiss_dialogs()
+        if find(dump(), ["Library", "Local Music"]) is not None:
+            break
+        sh(["adb", "shell", "input", "keyevent", "4"], check=False)
+        time.sleep(1)
     dismiss_dialogs()
-    tap_text(["Home"], scrolls=0)
-    time.sleep(2)
-    dismiss_dialogs()
+    # Navigate to Local Music.
     if not tap_text(["Library"], scrolls=0):
-        fail("Library tab not found")
+        # Try via Home first.
+        tap_text(["Home"], scrolls=0)
+        time.sleep(2)
+        if not tap_text(["Library"], scrolls=0):
+            fail("Library tab not found")
     dismiss_dialogs()
+    time.sleep(2)
     if not tap_text(["Local Music"], scrolls=6):
         fail("Local Music not found")
     dismiss_dialogs()
@@ -405,12 +416,6 @@ def capture_aod(filename, out_name, pause=False, extra_shot=None):
     if is_aod(dump()):
         fail("could not exit AOD")
     dump(f"ui-{out_name.replace('.png', '.xml')}")
-    if pause:
-        if tap_text(["Pause"], scrolls=0, wait=1.5):
-            time.sleep(1.5)
-            shot("aod-paused.png")
-            dump("ui-aod-paused.xml")
-    tap_text(["Exit"], scrolls=0, wait=1.5)
     return True
 
 # Local Music: play the bundled test songs and capture AOD states.
