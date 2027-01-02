@@ -397,7 +397,7 @@ def capture_aod(filename, out_name, pause=False, extra_shot=None, exit=True):
     if pause:
         w, h = screen_size()
         # Tap the large play/pause button in AOD.
-        tap(w // 2, 1970)
+        tap(555, 1990)
         time.sleep(3)
         if not shot("aod-paused.png"):
             fail("screenshot failed for aod-paused.png")
@@ -438,18 +438,18 @@ if tap_text(["Library"], scrolls=0):
         # Paused shot: tap the AOD play/pause control.
         w, h = screen_size()
         dump("ui-aod-before-pause.xml")
-        tap(w // 2, 1970)
+        tap(555, 1990)
         time.sleep(3)
         if not shot("aod-paused.png"):
             fail("screenshot failed for aod-paused.png")
         if not is_aod(dump()):
             fail("aod-paused.png was not captured on the AOD screen")
         # Resume so we can skip tracks.
-        tap(w // 2, 1970)
+        tap(555, 1990)
         time.sleep(2)
         # Skip to SoraNoLyrics.
         dump("ui-aod-before-skip1.xml")
-        tap(w // 2 + 200, 1970)
+        tap(840, 1990)
         time.sleep(12)
         if not wait_for_aod(20):
             fail("AOD did not appear for SoraNoLyrics")
@@ -459,7 +459,7 @@ if tap_text(["Library"], scrolls=0):
             fail("aod-nolyrics.png was not captured on the AOD screen")
         # Skip to SoraLong.
         dump("ui-aod-before-skip2.xml")
-        tap(w // 2 + 200, 1970)
+        tap(840, 1990)
         time.sleep(12)
         if not wait_for_aod(20):
             fail("AOD did not appear for SoraLong")
