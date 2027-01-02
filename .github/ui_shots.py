@@ -305,6 +305,8 @@ if tap_text(["Switch account", "Account"], scrolls=0):
 
 def capture_aod(filename, out_name, pause=False):
     """Open one local song, start it, then capture its AOD screen."""
+    sh(["adb", "shell", "am", "force-stop", "com.kisetsu.pro.dev"], check=False)
+    time.sleep(3)
     start_app()
     dismiss_dialogs()
     if not tap_text(["Library"], scrolls=0):
@@ -334,13 +336,19 @@ def capture_aod(filename, out_name, pause=False):
             break
     # Let the AOD timeout fire (debug build sets it to 6s).
     time.sleep(15)
+    # Close any brightness dialog that may be open.
+    sh(["adb", "shell", "input", "keyevent", "4"], check=False)
+    time.sleep(1)
     dismiss_dialogs()
     time.sleep(2)
     shot(out_name)
     if pause:
         w, h = screen_size()
-        tap(w // 2, h // 2 + 200)
+        # Tap the large play/pause button in AOD.
+        tap(w // 2, 1970)
         time.sleep(3)
+        sh(["adb", "shell", "input", "keyevent", "4"], check=False)
+        time.sleep(1)
         shot("aod-paused.png")
     # Exit AOD.
     sh(["adb", "shell", "input", "keyevent", "4"], check=False)
