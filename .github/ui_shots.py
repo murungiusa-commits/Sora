@@ -366,8 +366,9 @@ def capture_aod(filename, out_name, pause=False, extra_shot=None, exit=True):
     if not tap_text([filename], scrolls=8, wait=3.0):
         fail(f"local song not found: {filename}")
     dismiss_dialogs()
-    # Do not tap the big Play button: it restarts the list from the first song.
-    # Tapping the row above already starts this song.
+    time.sleep(1)
+    # Start playback from the first track (SoraTest) via the big Play button.
+    tap_text(["Play"], scrolls=0, wait=2.0)
     time.sleep(12)
     dismiss_dialogs()
     dump("ui-after-play.xml")
